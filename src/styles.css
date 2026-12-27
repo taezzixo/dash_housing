@@ -581,6 +581,9 @@ fieldset label.check {
 .ed .tag { background: var(--brand-soft); color: var(--text); font-weight: 600; }
 .ed .tag.soft { background: transparent; color: var(--muted); box-shadow: inset 0 0 0 1px var(--line); }
 .ed .tag.kind { background: var(--text); color: var(--surface); }
+/* 마감 임박 표시만 흑백 규칙의 예외: 놓치지 않도록 주황으로 강조 */
+.ed .tag.closing { background: #ffedd5; color: #c2410c; }
+@media (prefers-color-scheme: dark) { .ed .tag.closing { background: #431407; color: #fdba74; } }
 
 /* 맞춤 패널·안내 상자 */
 .ed .panel { border-radius: var(--radius); border-color: transparent; box-shadow: 0 1px 2px rgba(0, 0, 0, .04); }

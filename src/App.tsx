@@ -526,7 +526,7 @@ function NoticeCard({ n, today, verdict, saved, savedComplex, more = 0, idx, act
           <span className="tag">{CATEGORY_LABEL[n.category]}</span>
           {n.subType && <span className="tag soft">{n.subType}</span>}
           <span className={`tag st-${st}`}>{RECEIPT_LABEL[st]}</span>
-          {left !== undefined && <span className="tag hot">{left === 0 ? '오늘 마감' : `마감 D-${left}`}</span>}
+          {left !== undefined && <span className="tag hot closing">{left === 0 ? '오늘 마감' : `마감 D-${left}`}</span>}
           {savedComplex && <span className="tag hot">관심 단지 추가모집</span>}
           {n.manual && <span className="tag soft">수동 등록</span>}
           {n.removedAt && <span className="tag danger">취소·삭제 의심</span>}
