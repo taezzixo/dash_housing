@@ -6,7 +6,7 @@ import { clearProfile, DEFAULT_PROFILE, loadProfile, REGIONS, saveProfile } from
 import { clearLocalChecklists } from './lib/account.ts';
 import { dday, nextEvent, todayKST } from './lib/schedule.ts';
 import type { Bounds, ReceiptStatus } from './lib/filters.ts';
-import { AREA_BUCKETS, PRICE_BUCKETS, RECEIPT_LABEL, SOON_DAYS, closingFirst, closingIn, inBounds, matchArea, matchPrice, receiptStatus, recentlyChanged } from './lib/filters.ts';
+import { AREA_BUCKETS, PRICE_BUCKETS, RECEIPT_LABEL, SOON_DAYS, closingFirst, closingIn, closingRank, inBounds, matchArea, matchPrice, receiptStatus, recentlyChanged } from './lib/filters.ts';
 import { complexKey, findRelated, groupByComplex, isReoffer } from './lib/related.ts';
 import { nearbyScores } from './lib/score.ts';
 import { KakaoMap } from './components/KakaoMap.tsx';
@@ -176,12 +176,11 @@ export default function App() {
   // 목록: 지도 영역 연동 (D2)
   const listed = useMemo(() => (syncMap && bounds ? filtered.filter((n) => inBounds(n, bounds)) : filtered), [filtered, syncMap, bounds]);
   // F9: 같은 단지 공고는 1건으로 묶는다 (대표: 접수중 → 접수예정 → 일정확인 → 계약 대기 → 지난 공고)
-  // 마감 임박(3일 이내) 공고는 맨 위. '내 조건 매칭순'을 켜면 매칭 점수순을 그대로 따른다 (임박 공고는 맞춤 패널에 표시)
-  const matchOrder = onlyMatch && touched;
+  // 마감 임박(3일 이내) 공고는 묶음의 대표로 세우고 맨 위에 올린다. 나머지는 원래 순서('내 조건 매칭순'이면 매칭 점수순)
   const groups = useMemo(() => {
-    const g = groupByComplex(listed, (n) => STATUS_RANK[receiptStatus(n, today)]);
-    return matchOrder ? g : closingFirst(g, (x) => x.lead, today);
-  }, [listed, today, matchOrder]);
+    const g = groupByComplex(listed, (n) => closingRank(n, today, STATUS_RANK[receiptStatus(n, today)]));
+    return closingFirst(g, (x) => x.lead, today);
+  }, [listed, today]);
   useEffect(() => setLimit(PAGE), [groups.length]);
   // 일정 탭 캘린더: 접수 상태와 무관하게 유형·지역·검색 조건만 적용 (지난 달 막대도 보이도록 보관 공고 포함)
   const calNotices = useMemo(() => {

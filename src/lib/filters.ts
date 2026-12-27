@@ -73,6 +73,11 @@ export function closingIn(n: Notice, today: string): number | undefined {
   return left >= 0 && left <= SOON_DAYS ? left : undefined;
 }
 
+/** 같은 단지 묶음의 대표 순위: 마감 임박 공고가 먼저(가까운 순), 나머지는 기존 순위(base, 0 이상) 그대로 */
+export function closingRank(n: Notice, today: string, base: number): number {
+  return closingIn(n, today) ?? SOON_DAYS + 1 + base;
+}
+
 /** 마감 임박 항목을 마감이 가까운 순으로 맨 위에 올린다. 마감일이 같거나 임박하지 않은 항목은 원래 순서 유지 */
 export function closingFirst<T>(list: T[], notice: (x: T) => Notice, today: string): T[] {
   const left = new Map(list.map((x) => [x, closingIn(notice(x), today) ?? Infinity]));

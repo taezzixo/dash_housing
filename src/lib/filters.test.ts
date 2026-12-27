@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { receiptStatus, matchArea, matchPrice, AREA_BUCKETS, PRICE_BUCKETS, recentlyChanged, inBounds, closingIn, closingFirst } from './filters.ts';
+import { receiptStatus, matchArea, matchPrice, AREA_BUCKETS, PRICE_BUCKETS, recentlyChanged, inBounds, closingIn, closingFirst, closingRank } from './filters.ts';
+import { groupByComplex } from './related.ts';
 import { criteriaFor, CRITERIA_VERSIONS } from '../config/criteria.ts';
 import type { Notice } from '../types.ts';
 
@@ -58,4 +59,20 @@ test('마감 임박 공고를 맨 위로, 나머지는 원래 순서 유지', ()
   const list = [mk('a', '2027-01-20'), mk('b', '2026-12-30'), mk('c'), mk('d', '2026-12-27'), mk('e', '2026-12-30'), mk('f', '2027-01-05')];
   assert.deepEqual(closingFirst(list, (x) => x, '2026-12-27').map((x) => x.id), ['d', 'b', 'e', 'a', 'c', 'f']);
   assert.equal(list[0].id, 'a');
+});
+
+test('같은 단지 묶음에 가려진 마감 임박 공고도 대표가 되어 맨 위로', () => {
+  const t = '2026-12-27';
+  const mk = (id: string, name: string, announce: string, receiptEnd: string) => n({ id, name, dates: { announce, receiptEnd } });
+  const list = [
+    mk('a', '가나다 아파트', '2026-12-20', '2027-01-20'),
+    mk('new', '라마바 아파트', '2026-12-22', '2027-01-15'),
+    mk('soon', '라마바 아파트 무순위', '2026-12-10', '2026-12-28'),
+    mk('f', '사아자 아파트', '2026-12-01', '2027-01-05'),
+  ];
+  const groups = closingFirst(groupByComplex(list, (x) => closingRank(x, t, 0)), (g) => g.lead, t);
+  assert.deepEqual(groups.map((g) => g.lead.id), ['soon', 'a', 'f']);
+  assert.deepEqual(groups[0].others.map((x) => x.id), ['new']);
+  // 임박 공고가 없으면 대표 선정은 기존 순위 그대로
+  assert.deepEqual(groupByComplex(list, (x) => closingRank(x, '2026-12-01', 0)).map((g) => g.lead.id), ['a', 'new', 'f']);
 });
