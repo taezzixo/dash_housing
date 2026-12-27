@@ -1,4 +1,5 @@
 import type { Notice, NoticeModel } from '../types.ts';
+import { dday } from './schedule.ts';
 
 // 접수 상태 (D1)
 // waiting: 접수는 끝났지만 당첨자 발표·계약이 남은 공고 (신청자에게는 아직 진행 중)
@@ -57,6 +58,28 @@ function rawStatus(n: Notice, today: string): ReceiptStatus {
 /** 완전히 끝난 공고 (접수·발표·계약 모두 지남) */
 export function isPast(n: Notice, today: string): boolean {
   return receiptStatus(n, today) === 'closed';
+}
+
+/** 접수 마감 임박 기준 (일): 오늘 마감(0)부터 3일 남은 공고까지 */
+export const SOON_DAYS = 3;
+
+/** 마감 임박 공고면 남은 일수(0 = 오늘 마감), 아니면 undefined. 접수 전·접수중 공고만 해당하고 취소·삭제 의심 공고는 제외 */
+export function closingIn(n: Notice, today: string): number | undefined {
+  const { end } = receiptWindow(n);
+  if (!end || n.removedAt) return undefined;
+  const st = receiptStatus(n, today);
+  if (st !== 'open' && st !== 'upcoming') return undefined;
+  const left = dday(end, today);
+  return left >= 0 && left <= SOON_DAYS ? left : undefined;
+}
+
+/** 마감 임박 항목을 마감이 가까운 순으로 맨 위에 올린다. 마감일이 같거나 임박하지 않은 항목은 원래 순서 유지 */
+export function closingFirst<T>(list: T[], notice: (x: T) => Notice, today: string): T[] {
+  const left = new Map(list.map((x) => [x, closingIn(notice(x), today) ?? Infinity]));
+  return [...list].sort((a, b) => {
+    const [x, y] = [left.get(a)!, left.get(b)!];
+    return x === y ? 0 : x - y;
+  });
 }
 
 type Bucket = { key: string; label: string; min?: number; max?: number };

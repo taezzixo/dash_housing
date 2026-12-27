@@ -22,7 +22,7 @@
 ```bash
 npm install            # 의존성 설치
 npm run dev            # 개발 서버 (지도는 VITE_KAKAO_JS_KEY 필요)
-npm test               # 단위 테스트 (현재 41개, 모두 통과해야 함)
+npm test               # 단위 테스트 (현재 43개, 모두 통과해야 함)
 npm run build          # 타입 검사 + 빌드 + 공고별 SEO 페이지 생성
 npm run fetch:data     # 공고 수집 (DATA_GO_KR_KEY, KAKAO_REST_KEY 환경변수 필요)
 ```

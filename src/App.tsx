@@ -6,7 +6,7 @@ import { clearProfile, DEFAULT_PROFILE, loadProfile, REGIONS, saveProfile } from
 import { clearLocalChecklists } from './lib/account.ts';
 import { dday, nextEvent, todayKST } from './lib/schedule.ts';
 import type { Bounds, ReceiptStatus } from './lib/filters.ts';
-import { AREA_BUCKETS, PRICE_BUCKETS, RECEIPT_LABEL, inBounds, matchArea, matchPrice, receiptStatus, receiptWindow, recentlyChanged } from './lib/filters.ts';
+import { AREA_BUCKETS, PRICE_BUCKETS, RECEIPT_LABEL, SOON_DAYS, closingFirst, closingIn, inBounds, matchArea, matchPrice, receiptStatus, recentlyChanged } from './lib/filters.ts';
 import { complexKey, findRelated, groupByComplex, isReoffer } from './lib/related.ts';
 import { nearbyScores } from './lib/score.ts';
 import { KakaoMap } from './components/KakaoMap.tsx';
@@ -176,7 +176,12 @@ export default function App() {
   // 목록: 지도 영역 연동 (D2)
   const listed = useMemo(() => (syncMap && bounds ? filtered.filter((n) => inBounds(n, bounds)) : filtered), [filtered, syncMap, bounds]);
   // F9: 같은 단지 공고는 1건으로 묶는다 (대표: 접수중 → 접수예정 → 일정확인 → 계약 대기 → 지난 공고)
-  const groups = useMemo(() => groupByComplex(listed, (n) => STATUS_RANK[receiptStatus(n, today)]), [listed, today]);
+  // 마감 임박(3일 이내) 공고는 맨 위. '내 조건 매칭순'을 켜면 매칭 점수순을 그대로 따른다 (임박 공고는 맞춤 패널에 표시)
+  const matchOrder = onlyMatch && touched;
+  const groups = useMemo(() => {
+    const g = groupByComplex(listed, (n) => STATUS_RANK[receiptStatus(n, today)]);
+    return matchOrder ? g : closingFirst(g, (x) => x.lead, today);
+  }, [listed, today, matchOrder]);
   useEffect(() => setLimit(PAGE), [groups.length]);
   // 일정 탭 캘린더: 접수 상태와 무관하게 유형·지역·검색 조건만 적용 (지난 달 막대도 보이도록 보관 공고 포함)
   const calNotices = useMemo(() => {
@@ -464,10 +469,10 @@ function MatchPanel({ notices, verdicts, touched, today, onSelect, onEditProfile
   const count = { likely: 0, check: 0, no: 0 };
   for (const n of notices) count[verdicts.get(n.id) ?? 'no']++;
   const soon = notices
-    .filter((n) => verdicts.get(n.id) !== 'no' && receiptStatus(n, today) !== 'closed')
-    .map((n) => ({ n, end: receiptWindow(n).end }))
-    .filter((x) => x.end && dday(x.end, today) >= 0 && dday(x.end, today) <= 3)
-    .sort((a, b) => a.end!.localeCompare(b.end!));
+    .filter((n) => verdicts.get(n.id) !== 'no')
+    .map((n) => ({ n, left: closingIn(n, today) }))
+    .filter((x): x is { n: Notice; left: number } => x.left !== undefined)
+    .sort((a, b) => a.left - b.left);
   return (
     <div className="panel">
       <div className="panel-head"><b>내 맞춤 현황</b><span className="beta-tag">베타</span></div>
@@ -478,12 +483,12 @@ function MatchPanel({ notices, verdicts, touched, today, onSelect, onEditProfile
       </div>
       {soon.length > 0 && (
         <div className="soon">
-          <span className="small"><b>⏰ 접수 마감 임박</b> (3일 이내) {soon.length}건</span>
+          <span className="small"><b>⏰ 접수 마감 임박</b> ({SOON_DAYS}일 이내) {soon.length}건</span>
           <ul>
-            {soon.slice(0, 3).map(({ n, end }) => (
+            {soon.slice(0, 3).map(({ n, left }) => (
               <li key={n.id}>
                 <button className="link" onClick={() => onSelect(n.id)}>
-                  <em>{dday(end!, today) === 0 ? '오늘 마감' : `D-${dday(end!, today)}`}</em> {n.name}
+                  <em>{left === 0 ? '오늘 마감' : `D-${left}`}</em> {n.name}
                 </button>
               </li>
             ))}
@@ -514,6 +519,7 @@ function NoticeCard({ n, today, verdict, saved, savedComplex, more = 0, idx, act
   const next = nextEvent(n, today);
   const dd = next ? dday(next.start, today) : null;
   const st = receiptStatus(n, today);
+  const left = closingIn(n, today);
   return (
     <>
       <button className={`card ${active ? 'active' : ''} ${st === 'closed' || st === 'waiting' ? 'past' : ''}`} onClick={onClick}>
@@ -521,6 +527,7 @@ function NoticeCard({ n, today, verdict, saved, savedComplex, more = 0, idx, act
           <span className="tag">{CATEGORY_LABEL[n.category]}</span>
           {n.subType && <span className="tag soft">{n.subType}</span>}
           <span className={`tag st-${st}`}>{RECEIPT_LABEL[st]}</span>
+          {left !== undefined && <span className="tag hot">{left === 0 ? '오늘 마감' : `마감 D-${left}`}</span>}
           {savedComplex && <span className="tag hot">관심 단지 추가모집</span>}
           {n.manual && <span className="tag soft">수동 등록</span>}
           {n.removedAt && <span className="tag danger">취소·삭제 의심</span>}

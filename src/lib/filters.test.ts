@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { receiptStatus, matchArea, matchPrice, AREA_BUCKETS, PRICE_BUCKETS, recentlyChanged, inBounds } from './filters.ts';
+import { receiptStatus, matchArea, matchPrice, AREA_BUCKETS, PRICE_BUCKETS, recentlyChanged, inBounds, closingIn, closingFirst } from './filters.ts';
 import { criteriaFor, CRITERIA_VERSIONS } from '../config/criteria.ts';
 import type { Notice } from '../types.ts';
 
@@ -37,4 +37,25 @@ test('판정 기준 버전: 모집공고일로 선택', () => {
   assert.equal(criteriaFor('2027-04-01', vs).id, 'next');
   assert.equal(criteriaFor('2026-11-01', vs).id, CRITERIA_VERSIONS[0].id);
   assert.equal(criteriaFor(undefined, vs).id, 'next');
+});
+
+test('마감 임박: 오늘~3일 이내, 접수 전·접수중만', () => {
+  const end = (receiptEnd: string, o: Partial<Notice> = {}) => n({ dates: { receiptEnd }, ...o });
+  const t = '2026-12-27';
+  assert.equal(closingIn(end('2026-12-27'), t), 0);
+  assert.equal(closingIn(end('2026-12-30'), t), 3);
+  assert.equal(closingIn(end('2026-12-31'), t), undefined);
+  assert.equal(closingIn(end('2026-12-26'), t), undefined);
+  assert.equal(closingIn(end('2026-12-26', { status: '접수중' }), t), undefined);
+  assert.equal(closingIn(end('2026-12-28', { status: '접수마감' }), t), undefined);
+  assert.equal(closingIn(end('2026-12-28', { removedAt: '2026-12-26' }), t), undefined);
+  assert.equal(closingIn(n({ dates: { receiptStart: '2026-12-28', receiptEnd: '2026-12-28' } }), t), 1); // 하루만 받는 무순위
+  assert.equal(closingIn(n({}), t), undefined);
+});
+
+test('마감 임박 공고를 맨 위로, 나머지는 원래 순서 유지', () => {
+  const mk = (id: string, receiptEnd?: string) => n({ id, dates: { receiptEnd } });
+  const list = [mk('a', '2027-01-20'), mk('b', '2026-12-30'), mk('c'), mk('d', '2026-12-27'), mk('e', '2026-12-30'), mk('f', '2027-01-05')];
+  assert.deepEqual(closingFirst(list, (x) => x, '2026-12-27').map((x) => x.id), ['d', 'b', 'e', 'a', 'c', 'f']);
+  assert.equal(list[0].id, 'a');
 });
