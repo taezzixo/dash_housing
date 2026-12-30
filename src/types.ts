@@ -133,6 +133,7 @@ export interface Profile {
   region: string; // 거주 시·도 (서울, 경기 ...)
   residenceYears: number; // 현 거주 시·도 연속 거주 기간(년)
   accountMonths: number; // 청약통장 가입 개월
+  spouseAccountMonths?: number; // 배우자 청약통장 가입 개월 (기혼 가점 합산용, 최대 3점)
   accountPayments: number; // 납입 인정 횟수
   accountDeposit: number; // 예치금(만원)
   monthlyIncome: number; // 세대 월평균소득(만원)

@@ -13,7 +13,6 @@ import { KakaoMap } from './components/KakaoMap.tsx';
 import { NoticeDetail } from './components/NoticeDetail.tsx';
 import { ProfileForm } from './components/ProfileForm.tsx';
 import { Agenda } from './components/Agenda.tsx';
-import { AdSlot } from './components/AdSlot.tsx';
 import { SearchBox } from './components/SearchBox.tsx';
 import { applyOverrides } from './lib/overrides.ts';
 import { UI } from './config/ui.ts';
@@ -79,7 +78,7 @@ export default function App() {
   const [onlyMatch, setOnlyMatch] = useState(false);
   const [onlyLikely, setOnlyLikely] = useState(false); // 가능성 높음만 보기 (지도 흐림 + 목록)
   const [bounds, setBounds] = useState<Bounds | null>(null);
-  const [syncMap, setSyncMap] = useState(isDesktop);
+  const [syncMap, setSyncMap] = useState(false);
   const [limit, setLimit] = useState(PAGE);
   const today = todayKST();
 
@@ -179,8 +178,9 @@ export default function App() {
   // 마감 임박(3일 이내) 공고는 묶음의 대표로 세우고 맨 위에 올린다. 나머지는 원래 순서('내 조건 매칭순'이면 매칭 점수순)
   const groups = useMemo(() => {
     const g = groupByComplex(listed, (n) => closingRank(n, today, STATUS_RANK[receiptStatus(n, today)]));
-    return closingFirst(g, (x) => x.lead, today);
-  }, [listed, today]);
+    // 내 조건 매칭순일 때는 사용자 맞춤 점수(관심 지역·자격 충족) 순서를 유지한다
+    return onlyMatch && touched ? g : closingFirst(g, (x) => x.lead, today);
+  }, [listed, today, onlyMatch, touched]);
   useEffect(() => setLimit(PAGE), [groups.length]);
   // 일정 탭 캘린더: 접수 상태와 무관하게 유형·지역·검색 조건만 적용 (지난 달 막대도 보이도록 보관 공고 포함)
   const calNotices = useMemo(() => {
@@ -390,7 +390,7 @@ export default function App() {
               {groups.slice(0, limit).map(({ lead: n, others }, i) => (
                 <NoticeCard key={n.id} n={n} today={today} verdict={verdicts.get(n.id)} saved={saved.includes(n.id)}
                   savedComplex={!saved.includes(n.id) && isReoffer(n) && savedKeys.has(complexKey(n.name))} more={others.length} idx={i + 1}
-                  active={n.id === selectedId || others.some((o) => o.id === selectedId)} onClick={() => select(n.id)} ad={i === 4} />
+                  active={n.id === selectedId || others.some((o) => o.id === selectedId)} onClick={() => select(n.id)} />
               ))}
               {groups.length > limit && (
                 <button className="btn more" onClick={() => setLimit((l) => l + PAGE)}>더 보기 ({(groups.length - limit).toLocaleString()}건 남음)</button>
@@ -415,8 +415,12 @@ export default function App() {
       {!desktop && <nav className="tabs" aria-label="화면 전환">{tabButtons}</nav>}
 
       <footer className="app-foot">
-        <span>© 2026 Taezzi · Built Nov 2026<span className="foot-long"> · Data: Applyhome (REB), LH, Seoul Housing Portal</span></span>
-        <span><span className="foot-long">For reference only — verify with official notices · </span><a href={`${import.meta.env.BASE_URL}privacy`}>Privacy</a> · <a href={`${import.meta.env.BASE_URL}terms`}>Terms</a></span>
+        <span>© 2026 Midas Box · 청약맵<span className="foot-long"> · 출처: 청약홈·LH·서울주거포털 (참고용 안내, 공고 원문 확인 필수)</span></span>
+        <span>
+          <a href="/n/">전체 공고</a> · <a href="/calc/gajeom">가점 계산기</a> · <a href="/guide/">청약 가이드</a>
+          <span className="foot-long"> · <a href="/about">소개</a> · <a href="/contact">문의</a></span>
+          {' '}· <a href={`${import.meta.env.BASE_URL}privacy`}>개인정보처리방침</a> · <a href={`${import.meta.env.BASE_URL}terms`}>이용약관</a>
+        </span>
       </footer>
     </div>
   );
@@ -443,7 +447,7 @@ function SavedList({ notices, today, verdicts, selectedId, onSelect, onUnsave, o
       )}
       {sorted.map((n) => (
         <div key={n.id} className="saved-row">
-          <NoticeCard n={n} today={today} verdict={verdicts.get(n.id)} saved active={n.id === selectedId} onClick={() => onSelect(n.id)} ad={false} />
+          <NoticeCard n={n} today={today} verdict={verdicts.get(n.id)} saved active={n.id === selectedId} onClick={() => onSelect(n.id)} />
           <button className="icon-btn unsave" aria-label="관심 해제" title="관심 해제" onClick={() => onUnsave(n.id)}>✕</button>
         </div>
       ))}
@@ -512,42 +516,39 @@ const V_LABEL = { likely: '조건 충족', check: '추가 확인', no: '조건 �
 const V_ICON = { likely: '✓', check: '△', no: '✗' } as const;
 const STATUS_RANK: Record<ReceiptStatus, number> = { open: 0, upcoming: 1, unknown: 2, waiting: 3, closed: 4 };
 
-function NoticeCard({ n, today, verdict, saved, savedComplex, more = 0, idx, active, onClick, ad }: {
-  n: Notice; today: string; verdict?: Verdict; saved: boolean; savedComplex?: boolean; more?: number; idx?: number; active: boolean; onClick: () => void; ad: boolean;
+function NoticeCard({ n, today, verdict, saved, savedComplex, more = 0, idx, active, onClick }: {
+  n: Notice; today: string; verdict?: Verdict; saved: boolean; savedComplex?: boolean; more?: number; idx?: number; active: boolean; onClick: () => void;
 }) {
   const next = nextEvent(n, today);
   const dd = next ? dday(next.start, today) : null;
   const st = receiptStatus(n, today);
   const left = closingIn(n, today);
   return (
-    <>
-      <button className={`card ${active ? 'active' : ''} ${st === 'closed' || st === 'waiting' ? 'past' : ''}`} onClick={onClick}>
-        <div className="card-top">
-          <span className="tag">{CATEGORY_LABEL[n.category]}</span>
-          {n.subType && <span className="tag soft">{n.subType}</span>}
-          <span className={`tag st-${st}`}>{RECEIPT_LABEL[st]}</span>
-          {left !== undefined && <span className="tag hot closing">{left === 0 ? '오늘 마감' : `마감 D-${left}`}</span>}
-          {savedComplex && <span className="tag hot">관심 단지 추가모집</span>}
-          {n.manual && <span className="tag soft">수동 등록</span>}
-          {n.removedAt && <span className="tag danger">취소·삭제 의심</span>}
-          {!n.removedAt && recentlyChanged(n, today) && <span className="tag warn">일정 변경</span>}
-          {!n.removedAt && !recentlyChanged(n, today) && n.corrected && <span className="tag warn">정정</span>}
-          {more > 0 && <span className="tag more" title="같은 단지의 다른 공고(정정·무순위 등)는 상세 맨 아래에서 볼 수 있습니다">같은 단지 +{more}건</span>}
-          {verdict && <span className={`pill ${verdict}`}>{V_ICON[verdict]} {V_LABEL[verdict]}</span>}
-          {saved && <span className="star">★</span>}
-        </div>
-        <b className="card-title">{n.name}</b>
-        {idx !== undefined && <span className="card-idx" aria-hidden="true">{String(idx).padStart(2, '0')}</span>}
-        <span className="muted small">{n.address ?? n.region}</span>
-        {next && (
-          <span className="next">
-            {next.kind} {next.start.slice(5).replace('-', '.')}
-            <em>{dd !== null && dd <= 0 ? '진행중' : `D-${dd}`}</em>
-          </span>
-        )}
-        {!next && st === 'closed' && <span className="muted small">{pastSummary(n)}</span>}
-      </button>
-      {ad && <AdSlot />}
-    </>
+    <button className={`card ${active ? 'active' : ''} ${st === 'closed' || st === 'waiting' ? 'past' : ''}`} onClick={onClick}>
+      <div className="card-top">
+        <span className="tag">{CATEGORY_LABEL[n.category]}</span>
+        {n.subType && <span className="tag soft">{n.subType}</span>}
+        <span className={`tag st-${st}`}>{RECEIPT_LABEL[st]}</span>
+        {left !== undefined && <span className="tag hot closing">{left === 0 ? '오늘 마감' : `마감 D-${left}`}</span>}
+        {savedComplex && <span className="tag hot">관심 단지 추가모집</span>}
+        {n.manual && <span className="tag soft">수동 등록</span>}
+        {n.removedAt && <span className="tag danger">취소·삭제 의심</span>}
+        {!n.removedAt && recentlyChanged(n, today) && <span className="tag warn">일정 변경</span>}
+        {!n.removedAt && !recentlyChanged(n, today) && n.corrected && <span className="tag warn">정정</span>}
+        {more > 0 && <span className="tag more" title="같은 단지의 다른 공고(정정·무순위 등)는 상세 맨 아래에서 볼 수 있습니다">같은 단지 +{more}건</span>}
+        {verdict && <span className={`pill ${verdict}`}>{V_ICON[verdict]} {V_LABEL[verdict]}</span>}
+        {saved && <span className="star">★</span>}
+      </div>
+      <b className="card-title">{n.name}</b>
+      {idx !== undefined && <span className="card-idx" aria-hidden="true">{String(idx).padStart(2, '0')}</span>}
+      <span className="muted small">{n.address ?? n.region}</span>
+      {next && (
+        <span className="next">
+          {next.kind} {next.start.slice(5).replace('-', '.')}
+          <em>{dd !== null && dd <= 0 ? '진행중' : `D-${dd}`}</em>
+        </span>
+      )}
+      {!next && st === 'closed' && <span className="muted small">{pastSummary(n)}</span>}
+    </button>
   );
 }

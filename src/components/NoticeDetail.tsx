@@ -9,6 +9,7 @@ import { bestVerdict } from '../lib/eligibility.ts';
 import { calcGajeom, fitStars, type NearbyScores } from '../lib/score.ts';
 import { relatedKind } from '../lib/related.ts';
 import { UnitTypes } from './UnitTypes.tsx';
+import { AdSlot } from './AdSlot.tsx';
 
 const VERDICT_LABEL = { likely: '조건 충족', check: '추가 확인', no: '조건 불충족' } as const;
 const FIELD_LABEL: Record<string, string> = {
@@ -45,11 +46,16 @@ function fmtRate(x?: { req: number; rate?: number }) {
 
 export function downloadIcs(notices: Notice[]) {
   const blob = new Blob([buildIcs(notices, location.href)], { type: 'text/calendar;charset=utf-8' });
+  const raw = notices.length === 1 ? notices[0].name : '내청약일정';
+  const safe = raw.replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || '청약일정';
+  const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = notices.length === 1 ? `${notices[0].name}.ics` : '내청약일정.ics';
+  a.href = url;
+  a.download = `${safe}.ics`;
+  document.body.appendChild(a);
   a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
 }
 
 interface Props {
@@ -109,6 +115,7 @@ export function NoticeDetail({ notice: n, profile, hasProfile, today, saved, onT
         <button className={saved ? 'btn primary' : 'btn'} onClick={onToggleSave}>{saved ? '★ 관심 공고' : '☆ 관심 공고 저장'}</button>
         <button className="btn" onClick={() => downloadIcs([n])}>📅 캘린더 알림 추가</button>
         {n.url && <a className="btn" href={n.url} target="_blank" rel="noreferrer">공고 원문 ↗</a>}
+        <a className="btn" href={`/n/${n.id.replace(/[^A-Za-z0-9_-]/g, '_')}`}>상세 요약 페이지</a>
       </div>
 
       {!!n.issues?.length && (
@@ -255,6 +262,8 @@ export function NoticeDetail({ notice: n, profile, hasProfile, today, saved, onT
           </div>
         </section>
       )}
+
+      <AdSlot />
 
       <section>
         <h3>서류 준비 일반 안내 <small className="muted">{checklist.filter((c) => done[c.id]).length}/{checklist.length}</small></h3>

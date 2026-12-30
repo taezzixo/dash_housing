@@ -35,12 +35,19 @@ test('무주택기간 시작: 만 30세·혼인 중 빠른 해, 처분 연도가
   assert.equal(homelessStartYear(P()), undefined);
 });
 
-test('가점 합계: 기혼 자녀 2명, 1985년생, 통장 10년', () => {
+test('가점 합계: 기혼 자녀 2명, 1985년생, 통장 10년 (+ 배우자 통장 합산)', () => {
   const g = calcGajeom(P({ birthYear: 1985, marital: 'married', marriageDate: '2012-03-01', children: 2, accountMonths: 120 }), '2026-11-10');
   // 무주택 2012~ 14년 → 30점, 부양 3명(추정) → 20점, 통장 10년 → 12점
   assert.deepEqual(g.parts.map((p) => p.points), [30, 20, 12]);
   assert.equal(g.total, 62);
   assert.ok(g.notes.some((x) => x.includes('추정')));
+  // 배우자 통장 36개월 → +3점 합산 (12 + 3 = 15점, 총 65점)
+  const gSpouse = calcGajeom(P({ birthYear: 1985, marital: 'married', marriageDate: '2012-03-01', children: 2, accountMonths: 120, spouseAccountMonths: 36 }), '2026-11-10');
+  assert.equal(gSpouse.parts[2].points, 15);
+  assert.equal(gSpouse.total, 65);
+  // 본인 이미 16점일 때 배우자 +3점 해도 상한 17점 초과 불가
+  const gCap = calcGajeom(P({ birthYear: 1985, marital: 'married', marriageDate: '2012-03-01', children: 2, accountMonths: 170, spouseAccountMonths: 48 }), '2026-11-10');
+  assert.equal(gCap.parts[2].points, 17);
   const owner = calcGajeom(P({ birthYear: 1985, homeless: false }), '2026-11-10');
   assert.equal(owner.parts[0].points, 0);
 });

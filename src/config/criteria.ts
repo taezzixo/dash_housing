@@ -27,10 +27,34 @@ export interface Limit {
 
 export const CRITERIA_VERSIONS: Criteria[] = [
   {
+    id: '2026-income',
+    effectiveFrom: '2026-01-01',
+    checkedAt: '2026-12-30',
+    source: 'LH청약플러스·청약홈 2026년 적용 기준(2025년 도시근로자 월평균소득·공공주택 자산/자동차 기준) 확인',
+    monthlyIncome100: { 1: 816.8, 2: 816.8, 3: 816.8, 4: 880.2, 5: 932.7 },
+    incomeLimits: {
+      private: {
+        newlywed: { single: 140, dual: 160 },
+        firstLife: { single: 160, dual: 160 },
+      },
+      public: {
+        newlywed: { single: 130, dual: 200 },
+        firstLife: { single: 130, dual: 130 },
+        newborn: { single: 150, dual: 200 },
+        multiChild: { single: 120, dual: 120 },
+        oldParents: { single: 120, dual: 120 },
+        youth: { single: 140, dual: 140 },
+      },
+    },
+    privateLotteryRealEstateMax: 33100,
+    publicAsset: { netAssetsMax: 34500, carMax: 4542 },
+    newlywedYears: 7,
+  },
+  {
     id: '2025-income',
     effectiveFrom: '2025-01-01',
     checkedAt: '2026-11-08',
-    source: '청약홈·LH 공고문 인용 자료 교차 확인 (공고별 상이할 수 있음, 원문 확정 필요)',
+    source: '청약홈·LH 공고문 인용 자료 교차 확인 (공고별 상이할 수 있음)',
     monthlyIncome100: { 1: 816.8, 2: 816.8, 3: 816.8, 4: 880.2, 5: 932.7 },
     incomeLimits: {
       private: {

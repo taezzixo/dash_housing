@@ -1,49 +1,76 @@
 <!doctype html>
-<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>개인정보처리방침 · 청약맵</title><link rel="stylesheet" href="/policy.css"></head>
-<body><main>
-<p><a href="/">← 청약맵으로</a></p>
-<h1>개인정보처리방침</h1>
-<p class="draft">초안 (v0.1) — 운영자 정보 확정 및 법률 검토 후 시행 예정입니다.</p>
-<p>청약맵(이하 "서비스")은 「개인정보 보호법」을 준수하며, 이용자의 개인정보를 다음과 같이 처리합니다.</p>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>개인정보처리방침 | 청약맵 (Midas Box)</title>
+  <meta name="description" content="청약맵(Midas Box)의 개인정보 처리 기준, 브라우저 로컬 저장 원칙, 제3자 서비스(Cloudflare·카카오맵·Google AdSense) 쿠키 안내입니다.">
+  <link rel="canonical" href="https://home.midas-box.com/privacy">
+  <link rel="stylesheet" href="/policy.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="inner">
+      <a class="brand" href="/">청약맵 <small>MIDAS BOX</small></a>
+      <nav class="nav">
+        <a href="/">지도</a>
+        <a href="/n/">전체 공고</a>
+        <a href="/calc/gajeom">가점 계산기</a>
+        <a href="/guide/">청약 가이드</a>
+        <a href="/about">소개</a>
+      </nav>
+    </div>
+  </header>
+  <main>
+    <p class="crumb"><a href="/">청약맵 홈</a> › 개인정보처리방침</p>
+    <h1>개인정보처리방침</h1>
+    <p class="lead">Midas Box(이하 "운영자")가 운영하는 청약맵(<code>https://home.midas-box.com</code>, 이하 "서비스")은 「개인정보 보호법」 등 관련 법령을 준수하며, 이용자의 개인정보를 다음과 같이 처리합니다.</p>
 
-<h2>1. 서비스가 수집·보관하는 개인정보</h2>
-<p><b>서비스는 회원가입이 없으며, 이용자의 개인정보를 서버에 수집·저장하지 않습니다.</b></p>
-<p>이용자가 "내 조건"에 입력하는 정보(출생연도, 혼인 상태, 세대 구성, 주택 소유 여부, 청약통장 정보, 소득·자산 등)는 자격 판정을 위해 <b>이용자의 브라우저 안에서만</b> 계산되며, 외부로 전송되지 않습니다.</p>
-<table>
-<tr><th>항목</th><th>저장 위치</th><th>저장 조건</th><th>삭제 방법</th></tr>
-<tr><td>내 조건 입력값</td><td>이용자 기기의 브라우저 저장소(localStorage)</td><td>이용자가 "이 기기에 내 조건 저장"을 켠 경우에만</td><td>해당 스위치를 끄거나 브라우저 사이트 데이터 삭제</td></tr>
-<tr><td>관심 공고, 서류 체크 상태</td><td>이용자 기기의 브라우저 저장소</td><td>이용자가 저장·체크한 경우</td><td>브라우저 사이트 데이터 삭제</td></tr>
-</table>
-<p>주민등록번호, 연락처, 증빙서류 원본 등은 어떠한 경우에도 요구하거나 수집하지 않습니다.</p>
+    <h2>1. 수집·보관하는 개인정보 및 로컬 처리 원칙</h2>
+    <p><strong>서비스는 회원가입을 요구하지 않으며, 이용자의 개인정보를 자체 서버에 수집·저장하지 않습니다.</strong></p>
+    <p>이용자가 "내 조건" 또는 가점·예치금 계산기에 입력하는 항목(출생연도, 혼인 상태, 세대 구성, 주택 소유 여부, 청약통장 정보, 소득·자산 등)은 자격 참고 판정을 위해 <strong>이용자의 브라우저 안에서만 계산</strong>되며 외부 서버로 전송되지 않습니다.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>항목</th><th>저장 위치</th><th>저장 조건</th><th>삭제 방법</th></tr></thead>
+        <tbody>
+          <tr><td>내 조건 입력값</td><td>이용자 기기 브라우저(localStorage)</td><td>이용자가 "이 기기에 내 조건 저장"을 직접 켠 경우에만 저장</td><td>저장 스위치를 끄거나 "내 정보 전체 삭제" 클릭</td></tr>
+          <tr><td>관심 공고·서류 체크 상태</td><td>이용자 기기 브라우저(localStorage)</td><td>이용자가 직접 저장·체크한 경우</td><td>"내 정보 전체 삭제" 또는 브라우저 데이터 삭제</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>서비스는 주민등록번호, 연락처, 계좌번호, 증빙서류 원본 등 민감한 식별정보를 어떠한 경우에도 요구하지 않습니다.</p>
 
-<h2>2. 자동으로 생성·수집되는 정보</h2>
-<ul>
-<li><b>호스팅 접속 기록:</b> 서비스 제공을 위해 호스팅 사업자(Cloudflare)가 IP 주소, 접속 일시, 브라우저 정보 등 접속 기록을 처리할 수 있습니다.</li>
-<li><b>지도:</b> 지도 표시를 위해 카카오맵 SDK가 이용자 브라우저에서 카카오 서버에 접속합니다. 카카오의 개인정보 처리는 카카오 개인정보처리방침을 따릅니다.</li>
-<li><b>광고 (게재 시):</b> 서비스는 Google AdSense 광고를 게재할 수 있습니다. Google 등 제3자 광고 사업자는 쿠키를 사용해 이용자의 이전 방문 기록을 바탕으로 광고를 제공할 수 있습니다. 이용자는 <a href="https://adssettings.google.com" rel="noopener">Google 광고 설정</a>에서 맞춤 광고를 해제할 수 있습니다.</li>
-</ul>
+    <h2>2. 서비스 제공 과정에서 자동으로 처리될 수 있는 정보</h2>
+    <ul>
+      <li><strong>호스팅·보안 접속 기록 (Cloudflare):</strong> 웹페이지 전송 및 악성 트래픽 방어를 위해 Cloudflare가 IP 주소, 접속 일시, 브라우저 정보 등 기본 접속 로그를 처리할 수 있습니다.</li>
+      <li><strong>지도 표시 (카카오맵 SDK):</strong> 공고 위치 시각화를 위해 이용자 브라우저가 카카오 서버와 통신합니다. 관련 처리는 카카오 개인정보처리방침을 따릅니다.</li>
+      <li><strong>광고 게재 (Google AdSense):</strong> 서비스 운영을 위해 Google AdSense 광고를 게재할 수 있습니다. Google을 포함한 제3자 광고 사업자는 쿠키를 사용해 이용자의 이전 웹사이트 방문 기록을 바탕으로 맞춤 광고를 제공할 수 있습니다. 이용자는 <a href="https://adssettings.google.com" rel="noopener noreferrer" target="_blank">Google 광고 설정</a> 또는 <a href="https://www.aboutads.info/choices/" rel="noopener noreferrer" target="_blank">AboutAds</a>에서 맞춤 광고를 해제할 수 있습니다.</li>
+    </ul>
 
-<h2>3. 개인정보의 제3자 제공 및 처리 위탁</h2>
-<p>서비스는 이용자의 개인정보를 보관하지 않으므로 제3자에게 제공하지 않습니다. 위 2항의 외부 서비스(호스팅·지도·광고)는 각 사업자의 방침에 따라 처리됩니다.</p>
+    <h2>3. 개인정보의 제3자 제공 및 처리 위탁</h2>
+    <p>운영자는 이용자의 개인정보를 서버에 수집·보관하지 않으므로 제3자에게 제공하거나 처리를 위탁하지 않습니다. 향후 회원가입·클라우드 동기화·알림 기능을 도입하는 경우, 시행 전 본 방침을 개정하고 이용자의 별도 동의를 받습니다.</p>
 
-<h2>4. 이용자의 권리</h2>
-<p>이용자는 언제든지 브라우저에 저장된 정보를 삭제할 수 있으며, 쿠키 저장을 거부할 수 있습니다(브라우저 설정). 쿠키를 거부해도 서비스의 핵심 기능은 이용할 수 있습니다.</p>
+    <h2>4. 이용자의 권리 및 쿠키 거부 방법</h2>
+    <ul>
+      <li>이용자는 언제든지 서비스 내 "내 정보 전체 삭제" 버튼 또는 브라우저 설정을 통해 기기에 저장된 모든 조건·관심 공고·체크리스트를 즉시 삭제할 수 있습니다.</li>
+      <li>이용자는 웹 브라우저의 쿠키 차단 설정을 통해 광고 쿠키 저장을 거부할 수 있으며, 쿠키를 거부하더라도 지도·공고 조회·자격 참고 판정 등 핵심 기능은 정상 이용할 수 있습니다.</li>
+    </ul>
 
-<h2>5. 계정 저장 기능 (이용자가 "내 정보 저장"으로 로그인한 경우에만)</h2>
-<table>
-<tr><th>항목</th><th>내용</th></tr>
-<tr><td>수집 항목</td><td>로그인 서비스(카카오·Google)가 제공하는 <b>회원 고유번호</b>, 내 조건(출생연도·혼인·세대·주택 소유·청약통장·거주지 등), 관심 공고 목록, 서류 체크 상태. <b>소득·자산 금액은 이용자가 "계정에 저장"을 선택한 경우에만</b> 저장합니다. 이메일·전화번호·실명은 수집하지 않습니다.</td></tr>
-<tr><td>목적</td><td>여러 기기에서 내 조건과 관심 공고를 불러오기, 자격 참고 판정과 맞춤 공고 제공</td></tr>
-<tr><td>보유 기간</td><td>회원 탈퇴 시 즉시 삭제. 1년간 접속하지 않으면 자동 삭제</td></tr>
-<tr><td>처리 위탁·보관 위치</td><td>Supabase Inc.(데이터베이스·로그인 처리), 서버 위치: 대한민국(서울 리전)</td></tr>
-<tr><td>접근 통제</td><td>본인만 자신의 데이터에 접근할 수 있도록 데이터베이스 행 단위 보안을 적용합니다. 운영자는 회원 수 등 집계만 확인하며 개인별 조건·소득은 열람하지 않습니다. 저장 데이터는 전송·저장 시 암호화됩니다.</td></tr>
-</table>
-<p>로그인하지 않으면 1항과 같이 서버에 아무 정보도 저장되지 않습니다. 알림(이메일·푸시) 기능을 도입할 경우 별도 동의를 받고 이 방침에 추가합니다.</p>
+    <h2>5. 개인정보 보호책임자 및 문의처</h2>
+    <div class="note-box">
+      <p style="margin:0"><strong>운영자:</strong> Midas Box<br>
+      <strong>문의 이메일:</strong> <a href="mailto:kth95280@gmail.com">kth95280@gmail.com</a><br>
+      <strong>문의 안내:</strong> <a href="/contact">문의 및 정정 요청 페이지</a></p>
+    </div>
+    <p class="muted">개인정보 침해에 대한 신고·상담은 개인정보침해신고센터(privacy.kisa.or.kr, 국번 없이 118) 또는 개인정보분쟁조정위원회(www.kopico.go.kr, 1833-6972)를 이용하실 수 있습니다.</p>
 
-<h2>6. 개인정보 보호책임자</h2>
-<p>성명: [운영자명] · 이메일: [연락처 이메일]</p>
-<p>개인정보 침해 신고·상담: 개인정보침해신고센터(privacy.kisa.or.kr, 국번없이 118), 개인정보분쟁조정위원회(www.kopico.go.kr, 1833-6972)</p>
-
-<p class="muted">공고일: [시행일 확정 시 기재] · 버전 0.1 (초안)</p>
-</main></body></html>
+    <p class="muted">시행일: 2026년 12월 30일 · 버전 1.0</p>
+  </main>
+  <footer class="site-footer">
+    <div class="inner">
+      <span>© 2026 Midas Box · 청약맵</span>
+      <span><a href="/about">서비스 소개</a> · <a href="/contact">문의</a> · <a href="/privacy">개인정보처리방침</a> · <a href="/terms">이용약관</a></span>
+    </div>
+  </footer>
+</body>
+</html>

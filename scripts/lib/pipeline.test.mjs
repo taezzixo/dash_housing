@@ -50,14 +50,33 @@ test('청년안심주택 정규화·역 이름 검색어', () => {
   assert.equal(stationQuery('[민간임대] 숭곡초교역(예정) 성북펠릭스 추가모집공고'), '서울 숭곡초교역');
 });
 
-import { noticePage, applyOverrides as ovNode } from '../prerender.mjs';
-test('SEO 페이지: 제목·일정·딥링크·HTML 이스케이프', () => {
-  const html = noticePage({ id: 'ah-1-1', category: 'APT', subType: '민영', name: 'A<B> 아파트', address: '서울 서초구', dates: { announce: '2026-11-01', specialStart: '2026-11-10', specialEnd: '2026-11-11' } }, { site: 'https://x.kr', generatedAt: '2026-11-09T00:00:00Z' });
+import { noticePage, applyOverrides as ovNode, isIndexableNotice, noticeLastMod } from '../prerender.mjs';
+test('SEO 페이지: 제목·일정·딥링크·HTML 이스케이프·Thin Content noindex', () => {
+  const bare = { id: 'ah-1-1', category: 'APT', subType: '민영', name: 'A<B> 아파트', address: '서울 서초구', dates: { announce: '2026-11-01', specialStart: '2026-11-10', specialEnd: '2026-11-11' } };
+  const html = noticePage(bare, { site: 'https://x.kr', generatedAt: '2026-11-09T00:00:00Z' });
   assert.match(html, /<title>A&lt;B&gt; 아파트 청약 일정·자격 \| 청약맵<\/title>/);
   assert.match(html, /특별공급 접수<\/th><td>2026-11-10 ~ 2026-11-11/);
   assert.match(html, /href="\/\?id=ah-1-1"/);
   assert.match(html, /rel="canonical" href="https:\/\/x.kr\/n\/ah-1-1"/);
+  assert.match(html, /content="noindex,follow"/);
+  assert.equal(isIndexableNotice(bare), false);
   assert.equal(ovNode([{ id: 'a', name: 'a', dates: {} }], { hide: ['a'] }).length, 0);
+
+  const rich = {
+    ...bare,
+    region: '서울',
+    models: [{ type: '084.9772A', area: 109.14, general: 100, special: 80, priceMax: 85000 }],
+    scores: [{ type: '84A', reside: '해당지역', min: 62, avg: 66.5, max: 72 }],
+  };
+  const richHtml = noticePage(rich, { site: 'https://x.kr', generatedAt: '2026-12-30T00:00:00Z', adClient: 'ca-pub-1234', adSlot: '5678' });
+  assert.equal(isIndexableNotice(rich), true);
+  assert.match(richHtml, /content="index,follow"/);
+  assert.match(richHtml, /분양가·경쟁률·당첨가점/);
+  assert.match(richHtml, /8억 5,000만원/);
+  assert.match(richHtml, /당첨 가점/);
+  assert.match(richHtml, /66\.5점/);
+  assert.match(richHtml, /data-ad-client="ca-pub-1234"/);
+  assert.equal(noticeLastMod({ dates: { announce: '2026-10-01' } }, '2026-12-30'), '2026-10-01');
 });
 
 import { splitArchive } from './track.mjs';

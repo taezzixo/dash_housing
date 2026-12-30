@@ -75,6 +75,7 @@ export function ProfileForm({ profile: p, persisted, onChange, onPersist, onSear
       <fieldset>
         <legend>청약통장</legend>
         <label>가입 기간(개월)<input {...num('accountMonths')} /></label>
+        {p.marital === 'married' && <label>배우자 가입 기간(개월)<input {...num('spouseAccountMonths')} placeholder="최대 3점 합산" /></label>}
         <label>납입 인정 횟수<input {...num('accountPayments')} /></label>
         <label>예치금(만원)<input {...num('accountDeposit')} /></label>
       </fieldset>

@@ -299,7 +299,7 @@ export function matchScore(n: Notice, p: Profile, today = new Date()): number {
   const v = bestVerdict(rs);
   let s = v === 'likely' ? 100 : v === 'check' ? 50 : 0;
   s += rs.filter((r) => r.verdict === 'likely').length * 5;
-  if (n.region && p.preferredRegions.includes(n.region)) s += 30;
-  if (n.region === p.region) s += 10;
+  if (n.region && p.preferredRegions.includes(n.region)) s += 60;
+  if (n.region === p.region) s += 15;
   return s;
 }

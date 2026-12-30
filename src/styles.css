@@ -229,7 +229,7 @@ fieldset input, fieldset select { width: 100%; }
 .app-foot a { color: inherit; }
 .tabs { padding-bottom: 0; }
 .site-foot { margin-top: 12px; }
-@media (max-width: 899px) { .app-foot { flex-wrap: nowrap; white-space: nowrap; } .foot-long { display: none; } }
+@media (max-width: 899px) { .app-foot { flex-wrap: wrap; row-gap: 4px; } .foot-long { display: none; } }
 
 /* 탭 포커스: 마우스 클릭 시 흰 테두리 없이, 키보드 이동 시에만 표시 */
 .tabs button:focus { outline: none; }
@@ -273,7 +273,7 @@ fieldset label.check {
   content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 64px; z-index: 6; pointer-events: none;
   background: linear-gradient(to bottom, transparent 0%, color-mix(in srgb, var(--surface) 55%, transparent) 55%, var(--surface) 100%);
 }
-.body.fade .legend { z-index: 7; bottom: 18px; opacity: .92; }
+.body.fade .legend { z-index: 7; bottom: 38px; opacity: .94; }
 .body.fade .pane-side, .body.fade .detail { padding-bottom: 56px; }
 .body.fade ~ .app-foot { border-top-color: transparent; }
 
@@ -282,10 +282,9 @@ fieldset label.check {
 .saved-row .unsave { position: absolute; top: 8px; right: 8px; width: 30px; height: 30px; font-size: 13px; }
 .empty { display: flex; flex-direction: column; align-items: center; gap: 8px; }
 
-.search-bar { position: sticky; bottom: 0; padding: 12px 0 4px; margin-top: 8px; background: linear-gradient(to bottom, transparent, var(--bg) 35%); }
+.search-bar { position: sticky; bottom: 0; z-index: 8; padding: 12px 0 12px; margin-top: 12px; background: var(--surface); border-top: 1px solid var(--line); }
 .search-btn { width: 100%; padding: 12px; font-size: 15px; font-weight: 700; }
 .tabs button { min-width: 0; }
-.body.fade .search-bar { bottom: 50px; }
 
 /* ---- v0.5: 지난 공고·발표 대기·추가모집 ---- */
 .tag.st-waiting { background: #ede9fe; color: #6d28d9; }

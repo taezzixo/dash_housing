@@ -49,6 +49,14 @@ export function dependentsOf(p: Profile): { count: number; estimated: boolean } 
   return { count: (p.marital === 'married' ? 1 : 0) + (p.children ?? 0), estimated: true };
 }
 
+/** 배우자 청약통장 가입기간 가산점 (2024-03-25 시행: 50% 인정, 최대 3점) */
+export function spouseAccountBonus(months: number | undefined): number {
+  if (!months || months <= 0) return 0;
+  if (months < 12) return 1; // 1년 미만 1점 (최소 1점)
+  if (months < 24) return 2; // 1년 이상~2년 미만 2점
+  return 3; // 2년 이상 최대 3점
+}
+
 export function calcGajeom(p: Profile, today: string, announce?: string): Gajeom {
   const t = gajeomTableFor(announce);
   const year = +today.slice(0, 4);
@@ -72,13 +80,21 @@ export function calcGajeom(p: Profile, today: string, announce?: string): Gajeom
   if (dep.estimated) notes.push('부양가족은 배우자·미성년 자녀로 추정했습니다. 부모님(3년 이상 같은 세대)이나 성년 자녀(미혼, 1년 이상 같은 세대)가 있으면 "부양가족 수"를 직접 입력하세요.');
   if (p.supportsElderly3y && dep.estimated) notes.push('부모님 부양을 체크했지만 인원수를 알 수 없어 부양가족에 넣지 않았습니다.');
 
-  const ap = accountPoints(p.accountMonths ?? 0, t);
-  notes.push('배우자 통장 가입기간 가산(최대 3점)과 미성년 가입기간 인정 상한은 반영하지 않았습니다.');
+  const selfAp = accountPoints(p.accountMonths ?? 0, t);
+  const spouseBonus = p.marital === 'married' ? spouseAccountBonus(p.spouseAccountMonths) : 0;
+  const ap = Math.min(t.account.max, selfAp + spouseBonus);
+  const aBasis = spouseBonus > 0
+    ? `본인 ${p.accountMonths ?? 0}개월 + 배우자 ${p.spouseAccountMonths}개월(+${spouseBonus}점)`
+    : `${p.accountMonths ?? 0}개월`;
+  if (spouseBonus === 0 && p.marital === 'married') {
+    notes.push('배우자 통장 가입기간을 입력하면 최대 3점까지 합산됩니다(합산 상한 17점).');
+  }
+  notes.push('미성년자 가입기간 인정 상한(최대 5년) 등 세부 예외는 청약홈 가점 계산기로 최종 확인하세요.');
 
   const parts: GajeomPart[] = [
     { key: 'homeless', label: '무주택기간', points: hp, max: t.homeless.max, basis: hBasis },
     { key: 'dependents', label: '부양가족', points: dp, max: t.dependents.max, basis: `${dep.count}명${dep.estimated ? ' (추정)' : ''}` },
-    { key: 'account', label: '청약통장 가입기간', points: ap, max: t.account.max, basis: `${p.accountMonths ?? 0}개월` },
+    { key: 'account', label: '청약통장 가입기간', points: ap, max: t.account.max, basis: aBasis },
   ];
   return {
     total: Math.min(t.total, parts.reduce((s, x) => s + x.points, 0)),
