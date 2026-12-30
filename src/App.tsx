@@ -644,11 +644,12 @@ function NoticeCard({ n, today, verdict, saved, savedComplex, more = 0, idx, act
   const left = closingIn(n, today);
   const priceText = cardPrice(n);
   const areaText = cardArea(n);
-  const typeText = n.subType ? `${CATEGORY_LABEL[n.category]} ${n.subType}` : CATEGORY_LABEL[n.category];
+  const shortCat: Record<Category, string> = { APT: 'APT', OFFICETEL: '오피스텔', REMNDR: '무순위', PBL_PVT_RENT: '민간임대', OPT: '임의공급', LH: 'LH', YOUTH: '청년안심' };
+  const typeText = n.subType && n.subType.length <= 6 ? `${shortCat[n.category]} ${n.subType}` : shortCat[n.category];
   const rightTop = [priceText, n.totalUnits ? `${n.totalUnits.toLocaleString()}세대` : null].filter(Boolean).join(' · ');
   const ddayText = next ? (dd !== null && dd <= 0 ? 'D-Day' : `D-${dd}`) : null;
   const rightSub = next
-    ? [areaText, `${next.kind} ${next.start.slice(5).replace('-', '.')}`, ddayText].filter(Boolean).join(' · ')
+    ? [areaText, ddayText ?? next.start.slice(5).replace('-', '.')].filter(Boolean).join(' · ')
     : st === 'closed'
       ? pastSummary(n)
       : areaText;
