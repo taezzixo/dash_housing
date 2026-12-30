@@ -107,6 +107,7 @@ export function KakaoMap({ notices, verdicts, pastIds, hasProfile, onlyLikely, t
   const overlays = useRef<any[]>([]);
   const fromMarker = useRef(false);
   const [error, setError] = useState<string | null>(KEY ? null : 'no-key');
+  const [ready, setReady] = useState(false);
   const onSelectRef = useRef(onSelect);
   onSelectRef.current = onSelect;
   const selectedRef = useRef(selectedId);
@@ -220,6 +221,7 @@ export function KakaoMap({ notices, verdicts, pastIds, hasProfile, onlyLikely, t
         report();
         draw();
         focusPending(); // 공유 링크(/?id=)로 들어와 지도보다 선택이 먼저 정해진 경우
+        setReady(true);
       })
       .catch((e) => setError(e.message));
     return () => {
@@ -296,6 +298,11 @@ export function KakaoMap({ notices, verdicts, pastIds, hasProfile, onlyLikely, t
   return (
     <div className="map-wrap">
       <div ref={el} className="map" />
+      {!ready && !error && (
+        <div className="map-loading" aria-live="polite">
+          <span>지도를 불러오는 중…</span>
+        </div>
+      )}
       {error && <div className="map-error">{error}</div>}
       <div className="legend">
         {(['upcoming', 'open', 'waiting', 'closed'] as ReceiptStatus[]).map((s) => (
@@ -304,12 +311,12 @@ export function KakaoMap({ notices, verdicts, pastIds, hasProfile, onlyLikely, t
             {STATUS_SHORT[s]}
           </span>
         ))}
-        <span className="sep" />
-        <span className="legend-note">
+        <span className="sep legend-extra" />
+        <span className="legend-note legend-extra">
           {hasProfile ? '판정은 목록 배지(✓ 충족 · △ 추가확인 · ✗ 불충족)로 표시' : '내 조건을 입력하면 목록에 ✓ △ ✗ 판정이 표시'}
         </span>
-        <span className="sep" />
-        <span className="legend-note">흐린 마커 = 위치 근사</span>
+        <span className="sep legend-extra" />
+        <span className="legend-note legend-extra">흐린 마커 = 위치 근사</span>
       </div>
     </div>
   );

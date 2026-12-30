@@ -79,6 +79,7 @@ export default function App() {
   const [onlyLikely, setOnlyLikely] = useState(false); // 가능성 높음만 보기 (지도 흐림 + 목록)
   const [bounds, setBounds] = useState<Bounds | null>(null);
   const [syncMap, setSyncMap] = useState(false);
+  const [moreFilters, setMoreFilters] = useState(false);
   const [limit, setLimit] = useState(PAGE);
   const today = todayKST();
 
@@ -264,67 +265,84 @@ export default function App() {
     </button>
   ));
 
+  const extraFilterCount = [area !== '', price !== '', showPast, onlyLikely].filter(Boolean).length;
+
   return (
     <div className={`app${UI.editorial ? ' ed' : ''}`}>
       <header className="top">
-        <div className="brand">
-          <span className="logo">🏠</span>
-          <div>
-            <p className="eyebrow">전국 청약 공고 지도</p>
-            <h1>청약맵 <span className="beta-tag">베타</span></h1>
-            <p className="muted small tagline">전국 청약 공고 지도 · 내 조건 맞춤 매칭</p>
+        <div className="top-row">
+          <div className="brand">
+            <span className="logo">🏠</span>
+            <div>
+              <p className="eyebrow">전국 청약 공고 지도</p>
+              <h1>청약맵 <span className="beta-tag">베타</span></h1>
+              <p className="muted small tagline">전국 청약 공고 지도 · 내 조건 맞춤 매칭</p>
+            </div>
           </div>
+          <nav className="top-nav" aria-label="주요 메뉴">
+            <a href="/n/">전체 공고</a>
+            <a href="/calc/gajeom">가점 계산기</a>
+            <a href="/calc/deposit">예치금·소득 진단</a>
+            <a href="/guide/">청약 가이드</a>
+            <a href="/about">소개</a>
+          </nav>
+          <AccountButton acc={acc} />
         </div>
-        <AccountButton acc={acc} />
         {data?.sample && <div className="banner">샘플 데이터 표시 중 (실제 공고 아님)</div>}
       </header>
 
       <div className="toolbar">
         <SearchBox q={q} setQ={setQ} notices={notices} archive={showPast ? null : archive} today={today}
           onPick={(id) => { if (!notices.some((n) => n.id === id)) setShowPast(true); select(id); }} onShowPast={() => setShowPast(true)} />
-      <div className="filters">
-        <select value={cat} onChange={(e) => setCat(e.target.value as Category | '')} aria-label="공급 유형">
-          <option value="">전체 유형</option>
-          {(Object.keys(CATEGORY_LABEL) as Category[]).map((c) => <option key={c} value={c}>{CATEGORY_LABEL[c]}</option>)}
-        </select>
-        <select value={region} onChange={(e) => setRegion(e.target.value)} aria-label="지역">
-          <option value="">전국</option>
-          {REGIONS.map((r) => <option key={r}>{r}</option>)}
-        </select>
-        <select value={status} onChange={(e) => { const v = e.target.value as StatusFilter; setStatus(v); if (v === 'closed' || v === 'waiting') setShowPast(true); }} aria-label="접수 상태">
-          <option value="">전체 (지난 공고 제외)</option>
-          <option value="upcoming">접수예정</option>
-          <option value="open">접수중</option>
-          <option value="waiting">발표·계약 대기</option>
-          <option value="closed">발표·계약까지 끝난 공고</option>
-        </select>
-        <select value={area} onChange={(e) => setArea(e.target.value)} aria-label="면적">
-          {AREA_BUCKETS.map((b) => <option key={b.key} value={b.key}>{b.label}</option>)}
-        </select>
-        <select value={price} onChange={(e) => setPrice(e.target.value)} aria-label="가격">
-          {PRICE_BUCKETS.map((b) => <option key={b.key} value={b.key}>{b.label}</option>)}
-        </select>
-        <label className="check" title="청약 접수가 끝난 공고(발표·계약 대기 + 최근 1년 지난 공고)를 함께 표시합니다. 경쟁률·당첨가점 참고용">
-          <input type="checkbox" checked={showPast} onChange={(e) => { setShowPast(e.target.checked); if (!e.target.checked && (status === 'closed' || status === 'waiting')) setStatus(''); }} />
-          지난 공고{showPast && archive === null ? ' (불러오는 중)' : ''}
-        </label>
-        <label className="check" title="조건 충족(✓) 공고만 강조하고 나머지는 흐리게">
-          <input type="checkbox" checked={onlyLikely} disabled={!touched} onChange={(e) => setOnlyLikely(e.target.checked)} />
-          가능성 높음만
-        </label>
-        <label className="check">
-          <input type="checkbox" checked={onlyMatch} onChange={(e) => { setOnlyMatch(e.target.checked); if (e.target.checked && !touched) pickTab('me'); }} />
-          내 조건 매칭순
-        </label>
-      </div>
-      </div>
-
-      {activeCount > 0 && (
-        <div className="reset-bar">
-          <span className="small muted">필터 {activeCount}개 적용 중</span>
-          <button className="link small" onClick={resetFilters}>초기화</button>
+        <div className={`filters${moreFilters ? ' expanded' : ''}`}>
+          <select value={cat} onChange={(e) => setCat(e.target.value as Category | '')} aria-label="공급 유형">
+            <option value="">전체 유형</option>
+            {(Object.keys(CATEGORY_LABEL) as Category[]).map((c) => <option key={c} value={c}>{CATEGORY_LABEL[c]}</option>)}
+          </select>
+          <select value={region} onChange={(e) => setRegion(e.target.value)} aria-label="지역">
+            <option value="">전국</option>
+            {REGIONS.map((r) => <option key={r}>{r}</option>)}
+          </select>
+          <select value={status} onChange={(e) => { const v = e.target.value as StatusFilter; setStatus(v); if (v === 'closed' || v === 'waiting') setShowPast(true); }} aria-label="접수 상태">
+            <option value="">접수 상태</option>
+            <option value="upcoming">접수예정</option>
+            <option value="open">접수중</option>
+            <option value="waiting">발표·계약 대기</option>
+            <option value="closed">종료된 공고</option>
+          </select>
+          <label className={`toggle-chip${onlyMatch ? ' on' : ''}`}>
+            <input type="checkbox" checked={onlyMatch} onChange={(e) => { setOnlyMatch(e.target.checked); if (e.target.checked && !touched) pickTab('me'); }} />
+            <span>내 조건 매칭순</span>
+          </label>
+          {!desktop && (
+            <button type="button" className={`toggle-chip filter-more-btn${moreFilters || extraFilterCount > 0 ? ' on' : ''}`}
+              aria-expanded={moreFilters} onClick={() => setMoreFilters((v) => !v)}>
+              상세{extraFilterCount > 0 ? ` ${extraFilterCount}` : ''} {moreFilters ? '▴' : '▾'}
+            </button>
+          )}
+          <div className="filters-extra">
+            <select value={area} onChange={(e) => setArea(e.target.value)} aria-label="면적">
+              {AREA_BUCKETS.map((b) => <option key={b.key} value={b.key}>{b.label}</option>)}
+            </select>
+            <select value={price} onChange={(e) => setPrice(e.target.value)} aria-label="가격">
+              {PRICE_BUCKETS.map((b) => <option key={b.key} value={b.key}>{b.label}</option>)}
+            </select>
+            <label className={`toggle-chip${showPast ? ' on' : ''}`} title="청약 접수가 끝난 공고(발표·계약 대기 + 최근 1년 지난 공고)를 함께 표시합니다. 경쟁률·당첨가점 참고용">
+              <input type="checkbox" checked={showPast} onChange={(e) => { setShowPast(e.target.checked); if (!e.target.checked && (status === 'closed' || status === 'waiting')) setStatus(''); }} />
+              <span>지난 공고{showPast && archive === null ? '…' : ''}</span>
+            </label>
+            <label className={`toggle-chip${onlyLikely ? ' on' : ''}${!touched ? ' disabled' : ''}`} title="조건 충족(✓) 공고만 강조하고 나머지는 흐리게">
+              <input type="checkbox" checked={onlyLikely} disabled={!touched} onChange={(e) => setOnlyLikely(e.target.checked)} />
+              <span>가능성 높음만</span>
+            </label>
+          </div>
+          {activeCount > 0 && (
+            <button type="button" className="reset-chip" onClick={resetFilters} title="적용된 보기 필터 모두 해제">
+              초기화 ({activeCount})
+            </button>
+          )}
         </div>
-      )}
+      </div>
       <main className={`body tab-${tab} ${sideOpen ? 'side-open' : 'side-closed'}${UI.fadeBottom ? ' fade' : ''}`}>
         {desktop && (
           <nav className="side-tabs" aria-label="패널 전환">
@@ -386,6 +404,9 @@ export default function App() {
                   </label>
                 )}
               </div>
+              {(area !== '' || price !== '') && (
+                <p className="muted small filter-note">※ 면적·분양가 정보가 없는 LH·청년안심주택은 필터 결과에서 제외됩니다.</p>
+              )}
               {loadError && <p className="error">데이터를 불러오지 못했습니다: {loadError}</p>}
               {groups.slice(0, limit).map(({ lead: n, others }, i) => (
                 <NoticeCard key={n.id} n={n} today={today} verdict={verdicts.get(n.id)} saved={saved.includes(n.id)}
@@ -417,9 +438,7 @@ export default function App() {
       <footer className="app-foot">
         <span>© 2026 Midas Box · 청약맵<span className="foot-long"> · 출처: 청약홈·LH·서울주거포털 (참고용 안내, 공고 원문 확인 필수)</span></span>
         <span>
-          <a href="/n/">전체 공고</a> · <a href="/calc/gajeom">가점 계산기</a> · <a href="/guide/">청약 가이드</a>
-          <span className="foot-long"> · <a href="/about">소개</a> · <a href="/contact">문의</a></span>
-          {' '}· <a href={`${import.meta.env.BASE_URL}privacy`}>개인정보처리방침</a> · <a href={`${import.meta.env.BASE_URL}terms`}>이용약관</a>
+          <a href="/contact">문의</a> · <a href={`${import.meta.env.BASE_URL}privacy`}>개인정보처리방침</a> · <a href={`${import.meta.env.BASE_URL}terms`}>이용약관</a>
         </span>
       </footer>
     </div>
@@ -502,6 +521,16 @@ function MatchPanel({ notices, verdicts, touched, today, onSelect, onEditProfile
   );
 }
 
+// 카드용 간결 분양가 표기 (예: '5.4억~15.6억')
+function cardPrice(n: Notice): string | null {
+  const ps = (n.models ?? []).map((m) => m.priceMax).filter((p): p is number => typeof p === 'number' && p > 0);
+  if (!ps.length) return null;
+  const fmt = (man: number) => (man >= 10000 ? `${(man / 10000).toFixed(1).replace(/\.0$/, '')}억` : `${man.toLocaleString()}만`);
+  const min = Math.min(...ps);
+  const max = Math.max(...ps);
+  return min === max ? fmt(max) : `${fmt(min)}~${fmt(max)}`;
+}
+
 // 지난 공고 카드 요약: 공고일 + 1순위 최고 경쟁률·최저 당첨가점
 function pastSummary(n: Notice): string {
   const parts = [`${n.dates.announce ?? ''} 공고`];
@@ -523,6 +552,7 @@ function NoticeCard({ n, today, verdict, saved, savedComplex, more = 0, idx, act
   const dd = next ? dday(next.start, today) : null;
   const st = receiptStatus(n, today);
   const left = closingIn(n, today);
+  const priceText = cardPrice(n);
   return (
     <button className={`card ${active ? 'active' : ''} ${st === 'closed' || st === 'waiting' ? 'past' : ''}`} onClick={onClick}>
       <div className="card-top">
@@ -542,6 +572,13 @@ function NoticeCard({ n, today, verdict, saved, savedComplex, more = 0, idx, act
       <b className="card-title">{n.name}</b>
       {idx !== undefined && <span className="card-idx" aria-hidden="true">{String(idx).padStart(2, '0')}</span>}
       <span className="muted small">{n.address ?? n.region}</span>
+      {(priceText || n.totalUnits) && (
+        <span className="card-facts">
+          {priceText && <strong>{priceText}</strong>}
+          {priceText && n.totalUnits && <span className="muted"> · </span>}
+          {n.totalUnits && <span className="muted">{n.totalUnits.toLocaleString()}세대</span>}
+        </span>
+      )}
       {next && (
         <span className="next">
           {next.kind} {next.start.slice(5).replace('-', '.')}

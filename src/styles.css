@@ -690,3 +690,76 @@ fieldset label.check {
 .area-outer-label { position: absolute; top: 6px; right: 8px; font-size: 11px; color: var(--muted); background: var(--surface); padding: 0 4px; }
 .unit-links { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 8px 0 0; }
 .units .disclaimer { margin-top: 12px; }
+
+/* ---- v0.9: 상단 네비게이션(청약맵 베타 우측), 필터 1줄·토글 칩, 모바일 상세필터, 카드 분양가, 지도 로딩 ---- */
+.top-row { display: flex; align-items: flex-end; gap: 18px; flex-wrap: wrap; }
+.top-nav { display: flex; align-items: center; gap: 4px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-right: auto; padding-bottom: 2px; }
+.top-nav::-webkit-scrollbar { display: none; }
+.top-nav a {
+  display: inline-flex; align-items: center; min-height: 32px; padding: 4px 10px;
+  font-size: 13px; font-weight: 600; color: var(--muted); text-decoration: none;
+  border-radius: var(--radius); white-space: nowrap; transition: background .15s, color .15s;
+}
+.top-nav a:hover { background: var(--brand-soft); color: var(--text); }
+.ed .top-nav a { letter-spacing: .04em; font-size: 12.5px; }
+.top-row .account { position: static; margin-left: auto; }
+@media (max-width: 899px) {
+  .top-row { align-items: center; gap: 8px 12px; }
+  .top-nav { flex: 1 1 auto; gap: 2px; padding-bottom: 0; }
+  .top-nav a { padding: 4px 8px; font-size: 12.5px; min-height: 30px; }
+}
+
+/* 필터 바: 데스크톱 1줄 컴팩트 + 토글 칩(큰 클릭영역) + 모바일 상세필터 접기 */
+.toolbar .filters { gap: 6px; scrollbar-width: none; }
+.toolbar .filters::-webkit-scrollbar { display: none; }
+.toolbar .search-box input[type='search'] { height: 34px; font-size: 13px; padding: 0 30px 0 32px; }
+.toolbar .filters select { height: 34px; padding: 0 8px; font-size: 13px; flex: none; }
+.filters-extra { display: inline-flex; align-items: center; gap: 6px; }
+.toggle-chip {
+  position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  min-height: 34px; padding: 0 11px; border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--surface); color: var(--text); font-size: 13px; font-weight: 600;
+  white-space: nowrap; cursor: pointer; user-select: none; transition: background .15s, border-color .15s, color .15s;
+}
+.toggle-chip input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+.toggle-chip:hover { border-color: var(--text); }
+.toggle-chip.on { background: var(--text); color: var(--surface); border-color: var(--text); }
+.toggle-chip.disabled { opacity: .45; cursor: not-allowed; }
+.toggle-chip:focus-within { outline: 2px solid var(--brand); outline-offset: 1px; }
+.reset-chip {
+  min-height: 34px; padding: 0 10px; border: 1px dashed var(--line); border-radius: var(--radius);
+  background: transparent; color: var(--muted); font-size: 12.5px; font-weight: 600; white-space: nowrap; cursor: pointer;
+}
+.reset-chip:hover { color: var(--text); border-color: var(--text); }
+
+@media (min-width: 900px) {
+  .toolbar { padding: 7px 16px; gap: 6px; }
+  .toolbar .search-box { flex: 0 1 220px; min-width: 165px; }
+  .toolbar .filters { flex-wrap: nowrap; overflow-x: auto; align-items: center; }
+}
+@media (max-width: 899px) {
+  .toolbar .search-box { margin: 8px 14px 0; }
+  .toolbar .filters { flex-wrap: wrap; padding: 8px 14px; overflow-x: visible; }
+  .toolbar .filters > select { flex: 1 1 calc(33.33% - 6px); min-width: 92px; }
+  .toolbar .filters > .toggle-chip { flex: 1 1 auto; }
+  .filters-extra { display: none; width: 100%; grid-template-columns: 1fr 1fr; gap: 6px; padding-top: 4px; border-top: 1px dashed var(--line); }
+  .filters.expanded .filters-extra { display: grid; }
+  .filters-extra select, .filters-extra .toggle-chip { width: 100%; }
+}
+
+/* 목록 카드 분양가·세대수 + 필터 안내 */
+.card-facts { font-size: 13px; color: var(--text); font-variant-numeric: tabular-nums; margin-top: 1px; }
+.card-facts strong { font-weight: 700; }
+.filter-note { margin: -2px 0 2px; padding: 6px 10px; background: var(--surface); border-left: 2px solid var(--muted); border-radius: var(--radius); }
+
+/* 지도 로딩 안내 및 모바일 범례 간소화 */
+.map-wrap { background: var(--bg); }
+.map-loading {
+  position: absolute; inset: 0; z-index: 1; display: flex; align-items: center; justify-content: center;
+  background: var(--bg); color: var(--muted); font-size: 13px; letter-spacing: .04em; pointer-events: none;
+}
+@media (max-width: 640px) {
+  .legend .legend-extra { display: none; }
+  .body.fade .legend { bottom: 32px; gap: 8px; padding: 5px 8px; font-size: 11px; }
+}
+
