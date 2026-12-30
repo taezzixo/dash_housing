@@ -6,7 +6,8 @@ import { clearProfile, DEFAULT_PROFILE, loadProfile, REGIONS, saveProfile } from
 import { clearLocalChecklists } from './lib/account.ts';
 import { dday, nextEvent, todayKST } from './lib/schedule.ts';
 import type { Bounds, ReceiptStatus } from './lib/filters.ts';
-import { AREA_BUCKETS, PRICE_BUCKETS, RECEIPT_LABEL, SOON_DAYS, closingFirst, closingIn, closingRank, inBounds, matchArea, matchPrice, receiptStatus, recentlyChanged } from './lib/filters.ts';
+import { AREA_BUCKETS, PRICE_BUCKETS, RECEIPT_LABEL, SOON_DAYS, closingFirst, closingIn, closingRank, exclusiveArea, inBounds, matchArea, matchPrice, receiptStatus, recentlyChanged } from './lib/filters.ts';
+import { applyTheme, loadTheme, type ThemeMode } from './lib/theme.ts';
 import { complexKey, findRelated, groupByComplex, isReoffer } from './lib/related.ts';
 import { nearbyScores } from './lib/score.ts';
 import { KakaoMap } from './components/KakaoMap.tsx';
@@ -81,8 +82,18 @@ export default function App() {
   const [bounds, setBounds] = useState<Bounds | null>(null);
   const [syncMap, setSyncMap] = useState(false);
   const [moreFilters, setMoreFilters] = useState(false);
+  const [theme, setTheme] = useState<ThemeMode>(loadTheme);
   const [limit, setLimit] = useState(PAGE);
   const today = todayKST();
+
+  useEffect(() => {
+    applyTheme(theme);
+    if (theme !== 'system' || typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const onSys = () => applyTheme('system');
+    mq.addEventListener?.('change', onSys);
+    return () => mq.removeEventListener?.('change', onSys);
+  }, [theme]);
 
   useEffect(() => {
     const base = import.meta.env.BASE_URL;
@@ -267,12 +278,13 @@ export default function App() {
   ));
 
   const extraFilterCount = [area !== '', price !== '', showPast, onlyLikely].filter(Boolean).length;
+  const THEME_OPTS: readonly [ThemeMode, string][] = [['light', '화이트'], ['dark', '블랙'], ['system', '시스템']];
 
   return (
     <div className={`app${UI.editorial ? ' ed' : ''}${UI.fintech ? ' fin' : ''}`}>
       <header className="top">
         <div className="top-row">
-          <div className="brand">
+          <a className="brand" href="/">
             <span className="logo-mark" aria-hidden="true">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
                 <path d="M3 10.5L12 3l9 7.5V20a1.5 1.5 0 0 1-1.5 1.5H4.5A1.5 1.5 0 0 1 3 20v-9.5Z" fill="currentColor" fillOpacity=".15" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
@@ -282,80 +294,112 @@ export default function App() {
             <div>
               <p className="eyebrow">전국 청약 공고 지도</p>
               <h1>청약맵 <span className="beta-tag">베타</span></h1>
-              <p className="muted small tagline">전국 청약 공고 지도 · 내 조건 맞춤 매칭</p>
             </div>
-          </div>
+          </a>
           <nav className="top-nav" aria-label="주요 메뉴">
-            <a href="/n/">전체 공고</a>
+            <a className="on" href="/n/">전체 공고</a>
             <a href="/calc/gajeom">가점 계산기</a>
             <a href="/calc/deposit">예치금·소득 진단</a>
             <a href="/guide/">청약 가이드</a>
             <a href="/about">소개</a>
           </nav>
-          <AccountButton acc={acc} />
+          <div className="top-actions">
+            <div className="theme-switch" role="group" aria-label="화면 테마 선택">
+              {THEME_OPTS.map(([mode, label]) => (
+                <button key={mode} type="button" className={theme === mode ? 'on' : ''} aria-pressed={theme === mode} onClick={() => setTheme(mode)}>
+                  {label}
+                </button>
+              ))}
+            </div>
+            <AccountButton acc={acc} />
+          </div>
         </div>
         {data?.sample && <div className="banner">샘플 데이터 표시 중 (실제 공고 아님)</div>}
       </header>
 
       <div className="toolbar">
-        <SearchBox q={q} setQ={setQ} notices={notices} archive={showPast ? null : archive} today={today}
-          onPick={(id) => { if (!notices.some((n) => n.id === id)) setShowPast(true); select(id); }} onShowPast={() => setShowPast(true)} />
-        <div className={`filters${moreFilters ? ' expanded' : ''}`}>
-          <select value={cat} onChange={(e) => setCat(e.target.value as Category | '')} aria-label="공급 유형">
-            <option value="">전체 유형</option>
-            {(Object.keys(CATEGORY_LABEL) as Category[]).map((c) => <option key={c} value={c}>{CATEGORY_LABEL[c]}</option>)}
-          </select>
-          <select value={region} onChange={(e) => setRegion(e.target.value)} aria-label="지역">
-            <option value="">전국</option>
-            {REGIONS.map((r) => <option key={r}>{r}</option>)}
-          </select>
-          <select value={status} onChange={(e) => { const v = e.target.value as StatusFilter; setStatus(v); if (v === 'closed' || v === 'waiting') setShowPast(true); }} aria-label="접수 상태">
-            <option value="">접수 상태</option>
-            <option value="upcoming">접수예정</option>
-            <option value="open">접수중</option>
-            <option value="waiting">발표·계약 대기</option>
-            <option value="closed">종료된 공고</option>
-          </select>
-          <label className={`toggle-chip${onlyMatch ? ' on' : ''}`}>
-            <input type="checkbox" checked={onlyMatch} onChange={(e) => { setOnlyMatch(e.target.checked); if (e.target.checked && !touched) pickTab('me'); }} />
-            <span>내 조건 매칭순</span>
-          </label>
-          {!desktop && (
-            <button type="button" className={`toggle-chip filter-more-btn${moreFilters || extraFilterCount > 0 ? ' on' : ''}`}
-              aria-expanded={moreFilters} onClick={() => setMoreFilters((v) => !v)}>
-              상세{extraFilterCount > 0 ? ` ${extraFilterCount}` : ''} {moreFilters ? '▴' : '▾'}
-            </button>
-          )}
-          <div className="filters-extra">
-            <select value={area} onChange={(e) => setArea(e.target.value)} aria-label="면적">
-              {AREA_BUCKETS.map((b) => <option key={b.key} value={b.key}>{b.label}</option>)}
+        <div className="filter-left">
+          <SearchBox q={q} setQ={setQ} notices={notices} archive={showPast ? null : archive} today={today}
+            onPick={(id) => { if (!notices.some((n) => n.id === id)) setShowPast(true); select(id); }} onShowPast={() => setShowPast(true)} />
+          <div className={`filters${moreFilters ? ' expanded' : ''}`}>
+            <select value={cat} onChange={(e) => setCat(e.target.value as Category | '')} aria-label="공급 유형">
+              <option value="">전체 유형</option>
+              {(Object.keys(CATEGORY_LABEL) as Category[]).map((c) => <option key={c} value={c}>{CATEGORY_LABEL[c]}</option>)}
             </select>
-            <select value={price} onChange={(e) => setPrice(e.target.value)} aria-label="가격">
-              {PRICE_BUCKETS.map((b) => <option key={b.key} value={b.key}>{b.label}</option>)}
+            <select value={region} onChange={(e) => setRegion(e.target.value)} aria-label="지역">
+              <option value="">전국</option>
+              {REGIONS.map((r) => <option key={r}>{r}</option>)}
             </select>
-            <label className={`toggle-chip${showPast ? ' on' : ''}`} title="청약 접수가 끝난 공고(발표·계약 대기 + 최근 1년 지난 공고)를 함께 표시합니다. 경쟁률·당첨가점 참고용">
-              <input type="checkbox" checked={showPast} onChange={(e) => { setShowPast(e.target.checked); if (!e.target.checked && (status === 'closed' || status === 'waiting')) setStatus(''); }} />
-              <span>지난 공고{showPast && archive === null ? '…' : ''}</span>
-            </label>
-            <label className={`toggle-chip${onlyLikely ? ' on' : ''}${!touched ? ' disabled' : ''}`} title="조건 충족(✓) 공고만 강조하고 나머지는 흐리게">
-              <input type="checkbox" checked={onlyLikely} disabled={!touched} onChange={(e) => setOnlyLikely(e.target.checked)} />
-              <span>가능성 높음만</span>
-            </label>
+            <select value={status} onChange={(e) => { const v = e.target.value as StatusFilter; setStatus(v); if (v === 'closed' || v === 'waiting') setShowPast(true); }} aria-label="접수 상태">
+              <option value="">접수 상태</option>
+              <option value="upcoming">접수예정</option>
+              <option value="open">접수중</option>
+              <option value="waiting">발표·계약 대기</option>
+              <option value="closed">종료된 공고</option>
+            </select>
+            {!desktop && (
+              <>
+                <label className={`toggle-chip${onlyMatch ? ' on' : ''}`}>
+                  <input type="checkbox" checked={onlyMatch} onChange={(e) => { setOnlyMatch(e.target.checked); if (e.target.checked && !touched) pickTab('me'); }} />
+                  <span>내 조건 매칭순</span>
+                </label>
+                <button type="button" className={`toggle-chip filter-more-btn${moreFilters || extraFilterCount > 0 ? ' on' : ''}`}
+                  aria-expanded={moreFilters} onClick={() => setMoreFilters((v) => !v)}>
+                  상세{extraFilterCount > 0 ? ` ${extraFilterCount}` : ''} {moreFilters ? '▴' : '▾'}
+                </button>
+              </>
+            )}
+            <div className="filters-extra">
+              <select value={area} onChange={(e) => setArea(e.target.value)} aria-label="면적">
+                {AREA_BUCKETS.map((b) => <option key={b.key} value={b.key}>{b.label}</option>)}
+              </select>
+              <select value={price} onChange={(e) => setPrice(e.target.value)} aria-label="가격">
+                {PRICE_BUCKETS.map((b) => <option key={b.key} value={b.key}>{b.label}</option>)}
+              </select>
+              {!desktop && (
+                <>
+                  <label className={`toggle-chip${showPast ? ' on' : ''}`}>
+                    <input type="checkbox" checked={showPast} onChange={(e) => { setShowPast(e.target.checked); if (!e.target.checked && (status === 'closed' || status === 'waiting')) setStatus(''); }} />
+                    <span>지난 공고{showPast && archive === null ? '…' : ''}</span>
+                  </label>
+                  <label className={`toggle-chip${onlyLikely ? ' on' : ''}${!touched ? ' disabled' : ''}`}>
+                    <input type="checkbox" checked={onlyLikely} disabled={!touched} onChange={(e) => setOnlyLikely(e.target.checked)} />
+                    <span>가능성 높음만</span>
+                  </label>
+                </>
+              )}
+            </div>
+            {!desktop && activeCount > 0 && (
+              <button type="button" className="reset-chip active" onClick={resetFilters}>↻ 초기화 ({activeCount})</button>
+            )}
           </div>
-          {activeCount > 0 && (
-            <button type="button" className="reset-chip" onClick={resetFilters} title="적용된 보기 필터 모두 해제">
-              초기화 ({activeCount})
-            </button>
-          )}
         </div>
-      </div>
-      <main className={`body tab-${tab} ${sideOpen ? 'side-open' : 'side-closed'}${UI.fadeBottom ? ' fade' : ''}`}>
         {desktop && (
-          <nav className="side-tabs" aria-label="패널 전환">
-            {tabButtons}
-            <button className="side-close" onClick={closeSide} aria-label="패널 접기 (지도 넓게)" title="패널 접기 (지도 넓게)">›</button>
-          </nav>
+          <div className="filter-right">
+            <div className="filter-seg">
+              <label className={`seg-chip${onlyMatch ? ' on' : ''}`}>
+                <input type="checkbox" checked={onlyMatch} onChange={(e) => { setOnlyMatch(e.target.checked); if (e.target.checked && !touched) pickTab('me'); }} />
+                <span>⇅ 내 조건 매칭순</span>
+              </label>
+              <label className={`seg-chip${showPast ? ' on' : ''}`} title="접수가 끝난 공고(발표·계약 대기 + 최근 1년 지난 공고) 포함">
+                <input type="checkbox" checked={showPast} onChange={(e) => { setShowPast(e.target.checked); if (!e.target.checked && (status === 'closed' || status === 'waiting')) setStatus(''); }} />
+                <span>지난 공고{showPast && archive === null ? '…' : ''}</span>
+              </label>
+              {touched && (
+                <label className={`seg-chip${onlyLikely ? ' on' : ''}`} title="조건 충족(✓) 공고만 강조">
+                  <input type="checkbox" checked={onlyLikely} onChange={(e) => setOnlyLikely(e.target.checked)} />
+                  <span>✓ 가능성 높음만</span>
+                </label>
+              )}
+            </div>
+            <button type="button" className={`reset-chip${activeCount > 0 ? ' active' : ''}`} disabled={activeCount === 0} onClick={resetFilters} title="보기 필터 초기화">
+              ↻ 필터 초기화{activeCount > 0 ? ` (${activeCount})` : ''}
+            </button>
+          </div>
         )}
+      </div>
+
+      <main className={`body tab-${tab} ${sideOpen ? 'side-open' : 'side-closed'}${UI.fadeBottom ? ' fade' : ''}`}>
         <section className="pane-map">
           {desktop && !sideOpen && (
             <button className="side-open-btn" onClick={() => pickTab(tab)} aria-label="목록 패널 열기">‹ 목록 열기</button>
@@ -363,83 +407,95 @@ export default function App() {
           <KakaoMap notices={filtered} verdicts={verdicts} pastIds={pastIds} hasProfile={touched} onlyLikely={onlyLikely && touched} today={today} selectedId={selectedId} onSelect={select} onBoundsChange={setBounds} />
         </section>
 
-        <section className="pane-side" ref={sideRef}>
-          {tab === 'agenda' ? (
-            <Agenda notices={calNotices} savedIds={saved} today={today} onSelect={select} />
-          ) : tab === 'saved' ? (
-            <SavedList notices={allNotices.filter((n) => saved.includes(n.id))} today={today} verdicts={verdicts}
-              selectedId={selectedId} onSelect={select} onUnsave={toggleSave} onBrowse={() => pickTab('list')} />
-          ) : tab === 'me' ? (
-            <ProfileForm
-              profile={profile}
-              persisted={persisted}
-              onChange={(p) => { setProfile(p); setTouched(true); }}
-              onPersist={(on) => { setPersisted(on); if (on) saveProfile(profile); else clearProfile(); }}
-              onReset={() => { setProfile(DEFAULT_PROFILE); setTouched(false); }}
-              onDeleteAll={() => {
-                setProfile(DEFAULT_PROFILE);
-                setTouched(false);
-                setPersisted(false);
-                setSaved([]);
-                clearProfile();
-                clearLocalChecklists();
-                setOnlyLikely(false);
-              }}
-              onSearch={() => {
-                // 입력한 조건으로 맞춤 공고 검색: 진행·예정 공고 중 불충족 제외, 매칭 점수순
-                setTouched(true);
-                setOnlyMatch(true);
-                setStatus('');
-                setSyncMap(false);
-                pickTab('list');
-              }}
-            />
-          ) : (
-            <div className="list">
-              <MatchPanel notices={baseFiltered} verdicts={verdicts} touched={touched} today={today}
-                onSelect={select} onEditProfile={() => pickTab('me')} />
-              <div className="list-head">
-                <span className="muted small eyebrow-row">
-                  공고 {groups.length.toLocaleString()}건{groups.length !== listed.length && ` (같은 단지 묶음 · 전체 ${listed.length.toLocaleString()}건)`}
-                  {data && !data.sample && ` · 최종 수집 ${fmtKST(data.generatedAt)}`}
-                </span>
-                {bounds && (
-                  <label className="check small">
-                    <input type="checkbox" checked={syncMap} onChange={(e) => setSyncMap(e.target.checked)} />
-                    지도 영역만
-                  </label>
-                )}
-              </div>
-              {(area !== '' || price !== '') && (
-                <p className="muted small filter-note">※ 면적·분양가 정보가 없는 LH·청년안심주택은 필터 결과에서 제외됩니다.</p>
-              )}
-              {loadError && <p className="error">데이터를 불러오지 못했습니다: {loadError}</p>}
-              {groups.slice(0, limit).map(({ lead: n, others }, i) => (
-                <div key={n.id} className="card-slot">
-                  <NoticeCard n={n} today={today} verdict={verdicts.get(n.id)} saved={saved.includes(n.id)}
-                    savedComplex={!saved.includes(n.id) && isReoffer(n) && savedKeys.has(complexKey(n.name))} more={others.length} idx={i + 1}
-                    active={n.id === selectedId || others.some((o) => o.id === selectedId)} onClick={() => select(n.id)} />
-                  {i === 2 && <AdSlot variant="infeed" />}
-                </div>
-              ))}
-              {groups.length > limit && (
-                <button className="btn more" onClick={() => setLimit((l) => l + PAGE)}>더 보기 ({(groups.length - limit).toLocaleString()}건 남음)</button>
-              )}
-              {!listed.length && data && (
-                <p className="muted empty">
-                  조건에 맞는 공고가 없습니다.{syncMap && bounds && filtered.length > 0 && ' 지도를 축소하거나 "지도 영역만"을 꺼보세요.'}
-                </p>
-              )}
-              <footer className="site-foot muted small">출처: {data?.sources.join(', ')}</footer>
-            </div>
+        <div className="pane-card">
+          {desktop && (
+            <nav className="side-tabs" aria-label="패널 전환">
+              {tabButtons}
+              <button className="side-close" onClick={closeSide} aria-label="패널 접기 (지도 넓게)" title="패널 접기 (지도 넓게)">›</button>
+            </nav>
           )}
-        </section>
 
-        {selected && (
-          <NoticeDetail notice={selected} profile={profile} hasProfile={touched} today={today}
-            saved={saved.includes(selected.id)} onToggleSave={() => toggleSave(selected.id)} onClose={closeDetail}
-            onEditProfile={() => pickTab('me')} related={related} onSelectRelated={(id) => setSelectedId(id)} nearby={nearby} />
-        )}
+          <section className="pane-side" ref={sideRef}>
+            {tab === 'agenda' ? (
+              <Agenda notices={calNotices} savedIds={saved} today={today} onSelect={select} />
+            ) : tab === 'saved' ? (
+              <SavedList notices={allNotices.filter((n) => saved.includes(n.id))} today={today} verdicts={verdicts}
+                selectedId={selectedId} onSelect={select} onUnsave={toggleSave} onBrowse={() => pickTab('list')} />
+            ) : tab === 'me' ? (
+              <ProfileForm
+                profile={profile}
+                persisted={persisted}
+                onChange={(p) => { setProfile(p); setTouched(true); }}
+                onPersist={(on) => { setPersisted(on); if (on) saveProfile(profile); else clearProfile(); }}
+                onReset={() => { setProfile(DEFAULT_PROFILE); setTouched(false); }}
+                onDeleteAll={() => {
+                  setProfile(DEFAULT_PROFILE);
+                  setTouched(false);
+                  setPersisted(false);
+                  setSaved([]);
+                  clearProfile();
+                  clearLocalChecklists();
+                  setOnlyLikely(false);
+                }}
+                onSearch={() => {
+                  // 입력한 조건으로 맞춤 공고 검색: 진행·예정 공고 중 불충족 제외, 매칭 점수순
+                  setTouched(true);
+                  setOnlyMatch(true);
+                  setStatus('');
+                  setSyncMap(false);
+                  pickTab('list');
+                }}
+              />
+            ) : (
+              <div className="list">
+                <MatchPanel notices={baseFiltered} verdicts={verdicts} touched={touched} today={today}
+                  onSelect={select} onEditProfile={() => pickTab('me')} />
+                <div className="list-head">
+                  <span className="list-title">
+                    전체 공고 <strong>{groups.length.toLocaleString()}건</strong>
+                    <span className="muted small">
+                      {onlyMatch && touched ? ' · 맞춤 매칭순' : ' · 마감 임박순'}
+                      {data && !data.sample && ` · ${fmtKST(data.generatedAt).slice(5)}`}
+                    </span>
+                  </span>
+                  {bounds && (
+                    <label className="check small">
+                      <input type="checkbox" checked={syncMap} onChange={(e) => setSyncMap(e.target.checked)} />
+                      지도 영역만
+                    </label>
+                  )}
+                </div>
+                {(area !== '' || price !== '') && (
+                  <p className="muted small filter-note">※ 면적·분양가 정보가 없는 LH·청년안심주택은 필터 결과에서 제외됩니다.</p>
+                )}
+                {loadError && <p className="error">데이터를 불러오지 못했습니다: {loadError}</p>}
+                {groups.slice(0, limit).map(({ lead: n, others }, i) => (
+                  <div key={n.id} className="card-slot">
+                    <NoticeCard n={n} today={today} verdict={verdicts.get(n.id)} saved={saved.includes(n.id)}
+                      savedComplex={!saved.includes(n.id) && isReoffer(n) && savedKeys.has(complexKey(n.name))} more={others.length} idx={i + 1}
+                      active={n.id === selectedId || others.some((o) => o.id === selectedId)} onClick={() => select(n.id)} />
+                    {i === 2 && <AdSlot variant="infeed" />}
+                  </div>
+                ))}
+                {groups.length > limit && (
+                  <button className="btn more" onClick={() => setLimit((l) => l + PAGE)}>더 보기 ({(groups.length - limit).toLocaleString()}건 남음)</button>
+                )}
+                {!listed.length && data && (
+                  <p className="muted empty">
+                    조건에 맞는 공고가 없습니다.{syncMap && bounds && filtered.length > 0 && ' 지도를 축소하거나 "지도 영역만"을 꺼보세요.'}
+                  </p>
+                )}
+                <footer className="site-foot muted small">출처: {data?.sources.join(', ')}</footer>
+              </div>
+            )}
+          </section>
+
+          {selected && (
+            <NoticeDetail notice={selected} profile={profile} hasProfile={touched} today={today}
+              saved={saved.includes(selected.id)} onToggleSave={() => toggleSave(selected.id)} onClose={closeDetail}
+              onEditProfile={() => pickTab('me')} related={related} onSelectRelated={(id) => setSelectedId(id)} nearby={nearby} />
+          )}
+        </div>
       </main>
 
       {!desktop && <nav className="tabs" aria-label="화면 전환">{tabButtons}</nav>}
@@ -493,7 +549,7 @@ function MatchPanel({ notices, verdicts, touched, today, onSelect, onEditProfile
       <div className="panel cta">
         <div className="cta-copy">
           <b>내 조건으로 지원 가능한 공고 찾기</b>
-          <p className="small">나이·통장·소득 입력하고 맞춤 단지를 바로 확인하세요.</p>
+          <p className="small">가점·자산·소득 입력하고 맞춤 단지 확인</p>
         </div>
         <button className="btn primary" onClick={onEditProfile}>내 조건 입력 →</button>
       </div>
@@ -542,13 +598,36 @@ function cardPrice(n: Notice): string | null {
   return min === max ? fmt(max) : `${fmt(min)}~${fmt(max)}`;
 }
 
+// 카드용 간결 전용면적 표기 (예: '전용 59~84㎡')
+function cardArea(n: Notice): string | null {
+  const as = (n.models ?? []).map((m) => exclusiveArea(m)).filter((a): a is number => typeof a === 'number' && a > 0).map((a) => Math.floor(a));
+  if (!as.length) return null;
+  const min = Math.min(...as);
+  const max = Math.max(...as);
+  return min === max ? `전용 ${min}㎡` : `전용 ${min}~${max}㎡`;
+}
+
+// 카드용 간결 위치 (예: '서울 동작구', '경기 수원시 권선구')
+function shortLoc(n: Notice): string {
+  if (!n.address) return n.region ?? '전국';
+  const parts = n.address.trim().split(/\s+/);
+  const s = parts.slice(0, 2).join(' ')
+    .replace(/^서울특별시/, '서울').replace(/^경기도/, '경기').replace(/^인천광역시/, '인천')
+    .replace(/^부산광역시/, '부산').replace(/^대구광역시/, '대구').replace(/^광주광역시/, '광주')
+    .replace(/^대전광역시/, '대전').replace(/^울산광역시/, '울산').replace(/^세종특별자치시/, '세종')
+    .replace(/^충청북도/, '충북').replace(/^충청남도/, '충남').replace(/^전북특별자치도|^전라북도/, '전북')
+    .replace(/^전라남도/, '전남').replace(/^경상북도/, '경북').replace(/^경상남도/, '경남')
+    .replace(/^강원특별자치도|^강원도/, '강원').replace(/^제주특별자치도/, '제주');
+  return s || (n.region ?? '전국');
+}
+
 // 지난 공고 카드 요약: 공고일 + 1순위 최고 경쟁률·최저 당첨가점
 function pastSummary(n: Notice): string {
   const parts = [`${n.dates.announce ?? ''} 공고`];
   const rates = (n.competition ?? []).map((c) => c.local?.rate ?? c.other?.rate).filter((r): r is number => r !== undefined && r > 0);
-  if (rates.length) parts.push(`1순위 최고 ${Math.max(...rates).toFixed(1)}:1`);
+  if (rates.length) parts.push(`최고 ${Math.max(...rates).toFixed(1)}:1`);
   const mins = (n.scores ?? []).map((x) => x.min).filter((x): x is number => x !== undefined);
-  if (mins.length) parts.push(`최저 가점 ${Math.min(...mins)}점`);
+  if (mins.length) parts.push(`최저 ${Math.min(...mins)}점`);
   return parts.join(' · ');
 }
 
@@ -564,42 +643,43 @@ function NoticeCard({ n, today, verdict, saved, savedComplex, more = 0, idx, act
   const st = receiptStatus(n, today);
   const left = closingIn(n, today);
   const priceText = cardPrice(n);
+  const areaText = cardArea(n);
+  const typeText = n.subType ? `${CATEGORY_LABEL[n.category]} ${n.subType}` : CATEGORY_LABEL[n.category];
+  const rightTop = [priceText, n.totalUnits ? `${n.totalUnits.toLocaleString()}세대` : null].filter(Boolean).join(' · ');
+  const ddayText = next ? (dd !== null && dd <= 0 ? 'D-Day' : `D-${dd}`) : null;
+  const rightSub = next
+    ? [areaText, `${next.kind} ${next.start.slice(5).replace('-', '.')}`, ddayText].filter(Boolean).join(' · ')
+    : st === 'closed'
+      ? pastSummary(n)
+      : areaText;
+
   return (
     <button className={`card ${active ? 'active' : ''} ${st === 'closed' || st === 'waiting' ? 'past' : ''}`} onClick={onClick}>
       <div className="card-top">
-        <span className="tag">{CATEGORY_LABEL[n.category]}</span>
-        {n.subType && <span className="tag soft">{n.subType}</span>}
-        <span className={`tag st-${st}`}>{RECEIPT_LABEL[st]}</span>
-        {left !== undefined && <span className="tag hot closing">{left === 0 ? '오늘 마감' : `마감 D-${left}`}</span>}
-        {savedComplex && <span className="tag hot">관심 단지 추가모집</span>}
-        {n.manual && <span className="tag soft">수동 등록</span>}
-        {n.removedAt && <span className="tag danger">취소·삭제 의심</span>}
+        {left !== undefined
+          ? <span className="tag hot closing">{left === 0 ? '오늘 마감' : `마감 D-${left}`}</span>
+          : <span className={`tag st-${st}`}>{RECEIPT_LABEL[st]}</span>}
+        {verdict && <span className={`pill ${verdict}`}>{V_ICON[verdict]} {V_LABEL[verdict]}</span>}
+        {savedComplex && <span className="tag hot">추가모집</span>}
+        {n.removedAt && <span className="tag danger">취소 의심</span>}
         {!n.removedAt && recentlyChanged(n, today) && <span className="tag warn">일정 변경</span>}
         {!n.removedAt && !recentlyChanged(n, today) && n.corrected && <span className="tag warn">정정</span>}
-        {more > 0 && <span className="tag more" title="같은 단지의 다른 공고(정정·무순위 등)는 상세 맨 아래에서 볼 수 있습니다">같은 단지 +{more}건</span>}
-        {verdict && <span className={`pill ${verdict}`}>{V_ICON[verdict]} {V_LABEL[verdict]}</span>}
+        {more > 0 && <span className="tag more" title="같은 단지의 다른 공고는 상세 맨 아래에서 볼 수 있습니다">+{more}건</span>}
         {saved && <span className="star">★</span>}
       </div>
       <div className="card-main">
         <div className="card-left">
           <b className="card-title">{n.name}</b>
-          <span className="muted small card-loc">{n.address ?? n.region}</span>
+          <span className="muted small card-loc">{typeText} · {shortLoc(n)}</span>
         </div>
-        {(priceText || n.totalUnits) && (
+        {(rightTop || rightSub) && (
           <div className="card-right">
-            {priceText && <strong className="card-price">{priceText}</strong>}
-            {n.totalUnits && <span className="muted small">{n.totalUnits.toLocaleString()}세대</span>}
+            {rightTop && <strong className="card-price">{rightTop}</strong>}
+            {rightSub && <span className="muted small card-meta">{rightSub}</span>}
           </div>
         )}
       </div>
       {idx !== undefined && <span className="card-idx" aria-hidden="true">{String(idx).padStart(2, '0')}</span>}
-      {next && (
-        <span className="next">
-          {next.kind} {next.start.slice(5).replace('-', '.')}
-          <em>{dd !== null && dd <= 0 ? '진행중' : `D-${dd}`}</em>
-        </span>
-      )}
-      {!next && st === 'closed' && <span className="muted small">{pastSummary(n)}</span>}
     </button>
   );
 }

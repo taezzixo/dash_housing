@@ -7,6 +7,7 @@
   <meta name="description" content="청약맵(Midas Box) 이용약관, 공공데이터 출처, 자격 판정·가점 계산 참고용 고지 및 면책 사항 안내입니다.">
   <link rel="canonical" href="https://home.midas-box.com/terms">
   <link rel="stylesheet" href="/policy.css">
+  <script>(function(){try{var m=localStorage.getItem('dash_housing.theme.v1')||'system';var d=m==='dark'||(m==='system'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=d?'dark':'light';document.documentElement.dataset.themeMode=m;}catch(e){document.documentElement.dataset.theme='light';}})();</script>
 </head>
 <body>
   <header class="site-header">
@@ -20,6 +21,7 @@
         <a href="/guide/">청약 가이드</a>
         <a href="/about">소개</a>
       </nav>
+      <div class="theme-switch" role="group" aria-label="화면 테마 선택"><button type="button" data-theme-opt="light">화이트</button><button type="button" data-theme-opt="dark">블랙</button><button type="button" data-theme-opt="system">시스템</button></div>
     </div>
   </header>
   <main>
@@ -69,5 +71,6 @@
       <span><a href="/about">서비스 소개</a> · <a href="/contact">문의</a> · <a href="/privacy">개인정보처리방침</a> · <a href="/terms">이용약관</a></span>
     </div>
   </footer>
+  <script>(function(){var k='dash_housing.theme.v1';var btns=document.querySelectorAll('.theme-switch button');function apply(m){var d=m==='dark'||(m==='system'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=d?'dark':'light';document.documentElement.dataset.themeMode=m;try{localStorage.setItem(k,m);}catch(e){}btns.forEach(function(b){var on=b.getAttribute('data-theme-opt')===m;b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on));});}var cur='system';try{cur=localStorage.getItem(k)||'system';}catch(e){}apply(cur);btns.forEach(function(b){b.addEventListener('click',function(){apply(b.getAttribute('data-theme-opt'));});});})();</script>
 </body>
 </html>

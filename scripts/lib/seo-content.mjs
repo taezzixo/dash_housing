@@ -16,6 +16,10 @@ export function adSlotBlock(adClient, adSlot, label = 'AD · Google 애드센스
 
 const BRAND_SVG = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 10.5L12 3l9 7.5V20a1.5 1.5 0 0 1-1.5 1.5H4.5A1.5 1.5 0 0 1 3 20v-9.5Z" fill="currentColor" fill-opacity=".15" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9.5 21.5V14h5v7.5" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>`;
 
+const THEME_INIT_SCRIPT = `<script>(function(){try{var m=localStorage.getItem('dash_housing.theme.v1')||'system';var d=m==='dark'||(m==='system'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=d?'dark':'light';document.documentElement.dataset.themeMode=m;}catch(e){document.documentElement.dataset.theme='light';}})();</script>`;
+const THEME_BIND_SCRIPT = `<script>(function(){var k='dash_housing.theme.v1';var btns=document.querySelectorAll('.theme-switch button');function apply(m){var d=m==='dark'||(m==='system'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=d?'dark':'light';document.documentElement.dataset.themeMode=m;try{localStorage.setItem(k,m);}catch(e){}btns.forEach(function(b){var on=b.getAttribute('data-theme-opt')===m;b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on));});}var cur='system';try{cur=localStorage.getItem(k)||'system';}catch(e){}apply(cur);btns.forEach(function(b){b.addEventListener('click',function(){apply(b.getAttribute('data-theme-opt'));});});if(window.matchMedia){var mq=window.matchMedia('(prefers-color-scheme: dark)');mq.addEventListener&&mq.addEventListener('change',function(){if((localStorage.getItem(k)||'system')==='system')apply('system');});}})();</script>`;
+const THEME_SWITCH_HTML = `<div class="theme-switch" role="group" aria-label="화면 테마 선택"><button type="button" data-theme-opt="light">화이트</button><button type="button" data-theme-opt="dark">블랙</button><button type="button" data-theme-opt="system">시스템</button></div>`;
+
 export function renderLayout({
   title,
   description,
@@ -56,6 +60,7 @@ export function renderLayout({
   <meta property="og:description" content="${esc(description)}">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏠</text></svg>">
   <link rel="stylesheet" href="/policy.css">
+  ${THEME_INIT_SCRIPT}
   ${adHeadScript(adClient)}
   ${ldBlocks}
 </head>
@@ -66,6 +71,7 @@ export function renderLayout({
       <nav class="nav" aria-label="주요 메뉴">
         ${navItems.map(([k, href, label]) => `<a${activeNav === k ? ' class="on"' : ''} href="${href}">${label}</a>`).join('')}
       </nav>
+      ${THEME_SWITCH_HTML}
     </div>
   </header>
   <main>
@@ -77,6 +83,7 @@ export function renderLayout({
       <span><a href="/contact">문의</a> · <a href="/privacy">개인정보처리방침</a> · <a href="/terms">이용약관</a></span>
     </div>
   </footer>
+  ${THEME_BIND_SCRIPT}
 </body>
 </html>`;
 }

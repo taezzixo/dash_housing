@@ -304,19 +304,14 @@ export function KakaoMap({ notices, verdicts, pastIds, hasProfile, onlyLikely, t
         </div>
       )}
       {error && <div className="map-error">{error}</div>}
-      <div className="legend">
+      <div className="legend" aria-label="지도 상태 범례">
         {(['upcoming', 'open', 'waiting', 'closed'] as ReceiptStatus[]).map((s) => (
           <span key={s}>
             <i style={{ background: STATUS_COLOR[s] }} />
             {STATUS_SHORT[s]}
           </span>
         ))}
-        <span className="sep legend-extra" />
-        <span className="legend-note legend-extra">
-          {hasProfile ? '판정은 목록 배지(✓ 충족 · △ 추가확인 · ✗ 불충족)로 표시' : '내 조건을 입력하면 목록에 ✓ △ ✗ 판정이 표시'}
-        </span>
-        <span className="sep legend-extra" />
-        <span className="legend-note legend-extra">흐린 마커 = 위치 근사</span>
+        {!hasProfile && <span className="legend-note legend-extra">· 조건 입력 시 ✓△✗ 표시</span>}
       </div>
     </div>
   );
