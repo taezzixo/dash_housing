@@ -6,7 +6,12 @@ export const UI = {
   /**
    * 에디토리얼(매거진) 스타일 (2026-11-10 추가, Figma 「Architecture Magazine」 참고):
    * 흑백 잉크 색, 세리프 제목, 자간 넓은 작은 라벨, 가는 선, 각진 버튼, 목록 번호.
-   * 끄면 이전(청록 강조) 화면으로 돌아간다. 스타일은 styles.css 의 `.app.ed` 블록에만 있다.
+   * 스타일은 styles.css 의 `.app.ed` 블록에 보존되어 있다.
    */
-  editorial: true,
+  editorial: false,
+  /**
+   * 시안 A — 핀테크 클린 블루 스타일 (2026-12-30 적용):
+   * 쿨그레이 바탕(#f4f6f9), 순백 둥근 카드(14px), 신뢰감 있는 코발트 블루(#2563eb) 포인트.
+   */
+  fintech: true,
 };

@@ -13,6 +13,7 @@ import { KakaoMap } from './components/KakaoMap.tsx';
 import { NoticeDetail } from './components/NoticeDetail.tsx';
 import { ProfileForm } from './components/ProfileForm.tsx';
 import { Agenda } from './components/Agenda.tsx';
+import { AdSlot } from './components/AdSlot.tsx';
 import { SearchBox } from './components/SearchBox.tsx';
 import { applyOverrides } from './lib/overrides.ts';
 import { UI } from './config/ui.ts';
@@ -268,11 +269,16 @@ export default function App() {
   const extraFilterCount = [area !== '', price !== '', showPast, onlyLikely].filter(Boolean).length;
 
   return (
-    <div className={`app${UI.editorial ? ' ed' : ''}`}>
+    <div className={`app${UI.editorial ? ' ed' : ''}${UI.fintech ? ' fin' : ''}`}>
       <header className="top">
         <div className="top-row">
           <div className="brand">
-            <span className="logo">🏠</span>
+            <span className="logo-mark" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                <path d="M3 10.5L12 3l9 7.5V20a1.5 1.5 0 0 1-1.5 1.5H4.5A1.5 1.5 0 0 1 3 20v-9.5Z" fill="currentColor" fillOpacity=".15" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
+                <path d="M9.5 21.5V14h5v7.5" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
+              </svg>
+            </span>
             <div>
               <p className="eyebrow">전국 청약 공고 지도</p>
               <h1>청약맵 <span className="beta-tag">베타</span></h1>
@@ -409,9 +415,12 @@ export default function App() {
               )}
               {loadError && <p className="error">데이터를 불러오지 못했습니다: {loadError}</p>}
               {groups.slice(0, limit).map(({ lead: n, others }, i) => (
-                <NoticeCard key={n.id} n={n} today={today} verdict={verdicts.get(n.id)} saved={saved.includes(n.id)}
-                  savedComplex={!saved.includes(n.id) && isReoffer(n) && savedKeys.has(complexKey(n.name))} more={others.length} idx={i + 1}
-                  active={n.id === selectedId || others.some((o) => o.id === selectedId)} onClick={() => select(n.id)} />
+                <div key={n.id} className="card-slot">
+                  <NoticeCard n={n} today={today} verdict={verdicts.get(n.id)} saved={saved.includes(n.id)}
+                    savedComplex={!saved.includes(n.id) && isReoffer(n) && savedKeys.has(complexKey(n.name))} more={others.length} idx={i + 1}
+                    active={n.id === selectedId || others.some((o) => o.id === selectedId)} onClick={() => select(n.id)} />
+                  {i === 2 && <AdSlot variant="infeed" />}
+                </div>
               ))}
               {groups.length > limit && (
                 <button className="btn more" onClick={() => setLimit((l) => l + PAGE)}>더 보기 ({(groups.length - limit).toLocaleString()}건 남음)</button>
@@ -482,9 +491,11 @@ function MatchPanel({ notices, verdicts, touched, today, onSelect, onEditProfile
   if (!touched) {
     return (
       <div className="panel cta">
-        <b>내 조건으로 지원 가능한 공고 찾기</b>
-        <p className="small">나이·통장·소득을 입력하면 공고마다 지원 가능 여부를 알려드려요. 입력값은 이 기기에만 저장됩니다.</p>
-        <button className="btn primary" onClick={onEditProfile}>내 조건 입력</button>
+        <div className="cta-copy">
+          <b>내 조건으로 지원 가능한 공고 찾기</b>
+          <p className="small">나이·통장·소득 입력하고 맞춤 단지를 바로 확인하세요.</p>
+        </div>
+        <button className="btn primary" onClick={onEditProfile}>내 조건 입력 →</button>
       </div>
     );
   }
@@ -569,16 +580,19 @@ function NoticeCard({ n, today, verdict, saved, savedComplex, more = 0, idx, act
         {verdict && <span className={`pill ${verdict}`}>{V_ICON[verdict]} {V_LABEL[verdict]}</span>}
         {saved && <span className="star">★</span>}
       </div>
-      <b className="card-title">{n.name}</b>
+      <div className="card-main">
+        <div className="card-left">
+          <b className="card-title">{n.name}</b>
+          <span className="muted small card-loc">{n.address ?? n.region}</span>
+        </div>
+        {(priceText || n.totalUnits) && (
+          <div className="card-right">
+            {priceText && <strong className="card-price">{priceText}</strong>}
+            {n.totalUnits && <span className="muted small">{n.totalUnits.toLocaleString()}세대</span>}
+          </div>
+        )}
+      </div>
       {idx !== undefined && <span className="card-idx" aria-hidden="true">{String(idx).padStart(2, '0')}</span>}
-      <span className="muted small">{n.address ?? n.region}</span>
-      {(priceText || n.totalUnits) && (
-        <span className="card-facts">
-          {priceText && <strong>{priceText}</strong>}
-          {priceText && n.totalUnits && <span className="muted"> · </span>}
-          {n.totalUnits && <span className="muted">{n.totalUnits.toLocaleString()}세대</span>}
-        </span>
-      )}
       {next && (
         <span className="next">
           {next.kind} {next.start.slice(5).replace('-', '.')}

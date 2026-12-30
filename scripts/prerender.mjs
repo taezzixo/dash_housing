@@ -20,6 +20,7 @@ const DIST = 'dist';
 const SITE = (process.env.SITE_URL ?? 'https://home.midas-box.com').replace(/\/$/, '');
 const AD_CLIENT = process.env.VITE_ADSENSE_CLIENT ?? '';
 const AD_SLOT = process.env.VITE_ADSENSE_SLOT ?? '';
+const AD_SLOT_2 = process.env.VITE_ADSENSE_SLOT_2 || AD_SLOT;
 
 const CAT = {
   APT: 'APT 분양',
@@ -186,7 +187,7 @@ function fmtCompRate(x) {
   return x.rate < 0 ? `미달 (${x.req}건)` : `${Number(x.rate).toFixed(2)} : 1 (${x.req}건)`;
 }
 
-export function noticePage(n, { site, generatedAt, allNotices = [], activeIds = null, adClient = AD_CLIENT, adSlot = AD_SLOT }) {
+export function noticePage(n, { site, generatedAt, allNotices = [], activeIds = null, adClient = AD_CLIENT, adSlot = AD_SLOT, adSlot2 = AD_SLOT_2 }) {
   const slugId = fileId(n.id);
   const canonical = site ? `${site}/n/${slugId}` : '';
   const where = n.address ?? n.region ?? '';
@@ -337,6 +338,8 @@ export function noticePage(n, { site, generatedAt, allNotices = [], activeIds = 
       </div>
     </div>
 
+    ${adSlotBlock(adClient, adSlot)}
+
     ${sch.length ? `<h2>청약 일정</h2><div class="table-wrap"><table><tbody>${sch.map(([l, v]) => `<tr><th>${esc(l)}</th><td>${esc(v)}</td></tr>`).join('')}</tbody></table></div>` : ''}
 
     ${
@@ -365,7 +368,7 @@ export function noticePage(n, { site, generatedAt, allNotices = [], activeIds = 
         : ''
     }
 
-    ${adSlotBlock(adClient, adSlot)}
+    ${models.length ? adSlotBlock(adClient, adSlot2) : ''}
 
     ${
       n.competition?.length
@@ -508,6 +511,8 @@ function renderRegionHub({ region, slug, active, archived, allRegions, generated
 
     <h2>${esc(region)} 민영주택 1순위 청약 예치금 기준</h2>
     <p>${esc(region)}에 주민등록을 둔 신청자의 면적별 예치금 기준은 <strong>${esc(depositGuideFor(region))}</strong>입니다. 자세한 계산은 <a href="/calc/deposit">청약 예치금·소득 자가진단기</a>와 <a href="/guide/first-rank">청약 1순위 조건 가이드</a>를 확인하세요.</p>
+
+    ${adSlotBlock(adClient, adSlot)}
 
     <h2>다른 지역 청약 일정 보기</h2>
     <div class="chips">

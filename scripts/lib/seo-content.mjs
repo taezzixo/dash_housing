@@ -9,10 +9,12 @@ export function adHeadScript(adClient) {
   return `<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${esc(adClient)}" crossorigin="anonymous"></script>`;
 }
 
-export function adSlotBlock(adClient, adSlot) {
+export function adSlotBlock(adClient, adSlot, label = 'AD · Google 애드센스') {
   if (!adClient || !adSlot) return '';
-  return `<div class="ad-wrap" aria-label="광고"><ins class="adsbygoogle" style="display:block" data-ad-client="${esc(adClient)}" data-ad-slot="${esc(adSlot)}" data-ad-format="auto" data-full-width-responsive="true"></ins><script>(adsbygoogle = window.adsbygoogle || []).push({});</script></div>`;
+  return `<aside class="ad-wrap" aria-label="광고"><span class="ad-label">${esc(label)}</span><ins class="adsbygoogle" style="display:block" data-ad-client="${esc(adClient)}" data-ad-slot="${esc(adSlot)}" data-ad-format="auto" data-full-width-responsive="true"></ins><script>(adsbygoogle = window.adsbygoogle || []).push({});</script></aside>`;
 }
+
+const BRAND_SVG = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 10.5L12 3l9 7.5V20a1.5 1.5 0 0 1-1.5 1.5H4.5A1.5 1.5 0 0 1 3 20v-9.5Z" fill="currentColor" fill-opacity=".15" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9.5 21.5V14h5v7.5" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>`;
 
 export function renderLayout({
   title,
@@ -45,6 +47,7 @@ export function renderLayout({
   <title>${esc(title)}</title>
   <meta name="description" content="${esc(description)}">
   <meta name="robots" content="${esc(robots)}">
+  <meta name="theme-color" content="#2563eb">
   ${canonical ? `<link rel="canonical" href="${esc(canonical)}">` : ''}
   <meta property="og:site_name" content="청약맵 (Midas Box)">
   <meta property="og:type" content="website">
@@ -59,7 +62,7 @@ export function renderLayout({
 <body>
   <header class="site-header">
     <div class="inner">
-      <a class="brand" href="/">청약맵 <small>MIDAS BOX</small></a>
+      <a class="brand" href="/">${BRAND_SVG}청약맵 <small>베타</small></a>
       <nav class="nav" aria-label="주요 메뉴">
         ${navItems.map(([k, href, label]) => `<a${activeNav === k ? ' class="on"' : ''} href="${href}">${label}</a>`).join('')}
       </nav>
@@ -71,7 +74,7 @@ export function renderLayout({
   <footer class="site-footer">
     <div class="inner">
       <span>© 2026 Midas Box · 청약맵 (공공데이터 기반 참고용 안내)</span>
-      <span><a href="/n/">전체 공고</a> · <a href="/calc/gajeom">가점 계산기</a> · <a href="/guide/">청약 가이드</a> · <a href="/about">소개</a> · <a href="/contact">문의</a> · <a href="/privacy">개인정보처리방침</a> · <a href="/terms">이용약관</a></span>
+      <span><a href="/contact">문의</a> · <a href="/privacy">개인정보처리방침</a> · <a href="/terms">이용약관</a></span>
     </div>
   </footer>
 </body>
@@ -651,6 +654,8 @@ export function renderGajeomCalcPage({ site, adClient, adSlot, scoreStats }) {
       <summary>본인도 부양가족 수에 포함하나요?</summary>
       <p>아니요. 청약 신청자 본인은 부양가족 수에서 제외합니다. 배우자·직계존속(3년 이상 동일 등본)·직계비속(미혼 자녀)만 부양가족으로 셉니다.</p>
     </details>
+
+    ${adSlotBlock(adClient, adSlot)}
 
     <p class="muted" style="margin-top:20px">더 자세한 전략은 <a href="/guide/gajeom-strategy">청약 가점제 84점 계산법과 부적격 방지 가이드</a>를 참고하세요. 본 계산기는 참고용이며 최종 가점은 청약홈 공식 계산기로 확인하시기 바랍니다.</p>
 
