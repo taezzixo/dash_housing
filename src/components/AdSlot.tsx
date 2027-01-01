@@ -11,7 +11,7 @@ interface Props {
   label?: string;
 }
 
-export function AdSlot({ variant = 'detail', label = 'AD · Google 애드센스' }: Props) {
+export function AdSlot({ variant = 'detail', label = 'AD' }: Props) {
   const slot = variant === 'infeed' ? SLOT_INFEED : SLOT_DEFAULT;
   useEffect(() => {
     if (!CLIENT || !slot) return;

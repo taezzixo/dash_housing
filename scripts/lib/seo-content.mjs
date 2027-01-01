@@ -51,7 +51,7 @@ export function renderLayout({
   <title>${esc(title)}</title>
   <meta name="description" content="${esc(description)}">
   <meta name="robots" content="${esc(robots)}">
-  <meta name="theme-color" content="#2563eb">
+  <meta name="theme-color" content="#3B66F5">
   ${canonical ? `<link rel="canonical" href="${esc(canonical)}">` : ''}
   <meta property="og:site_name" content="청약맵 (Midas Box)">
   <meta property="og:type" content="website">

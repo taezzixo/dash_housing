@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Category, Notice, NoticeFile, Overrides, Profile, Verdict } from './types.ts';
 import { CATEGORY_LABEL } from './types.ts';
 import { bestVerdict, evaluate, matchScore } from './lib/eligibility.ts';
@@ -6,7 +6,7 @@ import { clearProfile, DEFAULT_PROFILE, loadProfile, REGIONS, saveProfile } from
 import { clearLocalChecklists } from './lib/account.ts';
 import { dday, nextEvent, todayKST } from './lib/schedule.ts';
 import type { Bounds, ReceiptStatus } from './lib/filters.ts';
-import { AREA_BUCKETS, PRICE_BUCKETS, RECEIPT_LABEL, SOON_DAYS, closingFirst, closingIn, closingRank, exclusiveArea, inBounds, matchArea, matchPrice, receiptStatus, recentlyChanged } from './lib/filters.ts';
+import { AREA_BUCKETS, PRICE_BUCKETS, RECEIPT_LABEL, SOON_DAYS, closingFirst, closingIn, closingRank, exclusiveArea, formatPriceRange, inBounds, matchArea, matchPrice, receiptStatus, recentlyChanged } from './lib/filters.ts';
 import { applyTheme, loadTheme, type ThemeMode } from './lib/theme.ts';
 import { complexKey, findRelated, groupByComplex, isReoffer } from './lib/related.ts';
 import { nearbyScores } from './lib/score.ts';
@@ -16,6 +16,7 @@ import { ProfileForm } from './components/ProfileForm.tsx';
 import { Agenda } from './components/Agenda.tsx';
 import { AdSlot } from './components/AdSlot.tsx';
 import { SearchBox } from './components/SearchBox.tsx';
+import { NotifyBell } from './components/Notify.tsx';
 import { applyOverrides } from './lib/overrides.ts';
 import { UI } from './config/ui.ts';
 import { AccountButton, useAccount } from './components/Account.tsx';
@@ -47,8 +48,6 @@ export default function App() {
   // 데스크톱은 지도+오른쪽 패널, 모바일은 탭 전환
   const desktop = useMemo(isDesktop, []);
   const [tab, setTab] = useState<Tab>(desktop ? 'list' : 'map');
-  const [sideOpen, setSideOpen] = useState(true);
-  const detailOpenedSide = useRef(false); // 닫혀 있던 패널을 공고 상세가 연 경우
   // 공유·검색 유입용 딥링크: /?id=공고ID
   const [selectedId, setSelectedId] = useState<string | undefined>(() => new URLSearchParams(location.search).get('id') ?? undefined);
   const initial = useMemo(loadProfile, []);
@@ -220,6 +219,7 @@ export default function App() {
   const nearby = useMemo(() => (selected ? nearbyScores(selected, allNotices) : null), [selected, allNotices]);
   // 관심 저장한 단지의 추가모집·무순위 공고 표시용
   const savedKeys = useMemo(() => new Set(allNotices.filter((n) => saved.includes(n.id)).map((n) => complexKey(n.name))), [allNotices, saved]);
+  const savedNotices = useMemo(() => allNotices.filter((n) => saved.includes(n.id)), [allNotices, saved]);
   const pastIds = useMemo(() => new Set(notices.filter((n) => ['closed', 'waiting'].includes(receiptStatus(n, today))).map((n) => n.id)), [notices, today]);
   // 같은 공고(마커·카드)를 다시 누르면 닫힘. 데스크톱에서 패널이 닫혀 있었다면 다시 닫아 지도를 넓힌다
   // 탭을 바꾸면 오른쪽 패널을 맨 위부터 보여준다 (맞춤 검색 결과 요약이 먼저 보이도록)
@@ -229,48 +229,21 @@ export default function App() {
   }, [tab, onlyMatch]);
   const selectedRef = useRef(selectedId);
   selectedRef.current = selectedId;
-  const closeDetail = () => {
-    setSelectedId(undefined);
-    if (detailOpenedSide.current) {
-      setSideOpen(false);
-      detailOpenedSide.current = false;
-    }
-  };
+  const closeDetail = () => setSelectedId(undefined);
   const select = (id: string) => {
     if (selectedRef.current === id) return closeDetail();
-    if (desktop && !sideOpen) {
-      detailOpenedSide.current = true;
-      setSideOpen(true);
-    }
     setSelectedId(id);
   };
-  // 탭 (F3): 모바일은 하단 탭(지도·공고·관심·일정·내 조건), PC는 오른쪽 패널 위 탭 + 패널 접기 버튼
+  // 탭 (F3): 모바일은 하단 탭(지도·공고·관심·일정·내 조건), PC는 오른쪽 패널 상단 4분할 탭
   const pickTab = (k: Tab) => {
-    if (!desktop) {
-      setTab(k);
-      setSelectedId(undefined);
-      return;
-    }
-    detailOpenedSide.current = false;
-    // 탭이 패널 위에 있으므로 같은 탭을 다시 눌러도 패널을 닫지 않는다 (닫기는 › 버튼)
-    if (k === 'map') {
-      setSideOpen(false);
-      setSelectedId(undefined);
-      return;
-    }
+    if (desktop && k === 'map') return;
     setTab(k);
     setSelectedId(undefined);
-    setSideOpen(true);
   };
   const toggleSave = (id: string) => setSaved((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
-  const closeSide = () => {
-    detailOpenedSide.current = false;
-    setSideOpen(false);
-    setSelectedId(undefined);
-  };
   const TABS = ([['map', '🗺️', '지도'], ['list', '📋', '공고'], ['saved', '⭐', `관심${saved.length ? ` ${saved.length}` : ''}`], ['agenda', '📅', '일정'], ['me', '👤', '내 조건']] as const)
-    .filter(([k]) => !desktop || k !== 'map'); // PC는 지도가 항상 보이므로 '지도' 탭 대신 패널 접기 버튼
-  const tabOn = (k: Tab) => (desktop ? sideOpen && tab === k : tab === k);
+    .filter(([k]) => !desktop || k !== 'map');
+  const tabOn = (k: Tab) => tab === k;
   const tabButtons = TABS.map(([k, ic, label]) => (
     <button key={k} className={tabOn(k) ? 'on' : ''} aria-pressed={tabOn(k)} onClick={() => pickTab(k)}>
       <span>{ic}</span>{label}
@@ -278,7 +251,11 @@ export default function App() {
   ));
 
   const extraFilterCount = [area !== '', price !== '', showPast, onlyLikely].filter(Boolean).length;
-  const THEME_OPTS: readonly [ThemeMode, string][] = [['light', '화이트'], ['dark', '블랙'], ['system', '시스템']];
+  const THEME_OPTS: readonly [ThemeMode, string, ReactNode][] = [
+    ['light', '화이트', <svg key="l" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg>],
+    ['dark', '블랙', <svg key="d" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11Z" /></svg>],
+    ['system', '시스템', <svg key="s" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4" /></svg>],
+  ];
 
   return (
     <div className={`app${UI.editorial ? ' ed' : ''}${UI.fintech ? ' fin' : ''}`}>
@@ -304,13 +281,14 @@ export default function App() {
             <a href="/about">소개</a>
           </nav>
           <div className="top-actions">
-            <div className="theme-switch" role="group" aria-label="화면 테마 선택">
-              {THEME_OPTS.map(([mode, label]) => (
-                <button key={mode} type="button" className={theme === mode ? 'on' : ''} aria-pressed={theme === mode} onClick={() => setTheme(mode)}>
-                  {label}
+            <div className="theme-toggle" role="group" aria-label="화면 테마 선택">
+              {THEME_OPTS.map(([mode, label, icon]) => (
+                <button key={mode} type="button" className={theme === mode ? 'on' : ''} aria-pressed={theme === mode} aria-label={`${label} 모드`} title={`${label} 모드`} onClick={() => setTheme(mode)}>
+                  {icon}
                 </button>
               ))}
             </div>
+            <NotifyBell saved={savedNotices} today={today} onSelect={select} onBrowse={() => pickTab('list')} />
             <AccountButton acc={acc} />
           </div>
         </div>
@@ -399,11 +377,8 @@ export default function App() {
         )}
       </div>
 
-      <main className={`body tab-${tab} ${sideOpen ? 'side-open' : 'side-closed'}${UI.fadeBottom ? ' fade' : ''}`}>
+      <main className={`body tab-${tab}${UI.fadeBottom ? ' fade' : ''}`}>
         <section className="pane-map">
-          {desktop && !sideOpen && (
-            <button className="side-open-btn" onClick={() => pickTab(tab)} aria-label="목록 패널 열기">‹ 목록 열기</button>
-          )}
           <KakaoMap notices={filtered} verdicts={verdicts} pastIds={pastIds} hasProfile={touched} onlyLikely={onlyLikely && touched} today={today} selectedId={selectedId} onSelect={select} onBoundsChange={setBounds} />
         </section>
 
@@ -411,7 +386,6 @@ export default function App() {
           {desktop && (
             <nav className="side-tabs" aria-label="패널 전환">
               {tabButtons}
-              <button className="side-close" onClick={closeSide} aria-label="패널 접기 (지도 넓게)" title="패널 접기 (지도 넓게)">›</button>
             </nav>
           )}
 
@@ -419,7 +393,7 @@ export default function App() {
             {tab === 'agenda' ? (
               <Agenda notices={calNotices} savedIds={saved} today={today} onSelect={select} />
             ) : tab === 'saved' ? (
-              <SavedList notices={allNotices.filter((n) => saved.includes(n.id))} today={today} verdicts={verdicts}
+              <SavedList notices={savedNotices} today={today} verdicts={verdicts}
                 selectedId={selectedId} onSelect={select} onUnsave={toggleSave} onBrowse={() => pickTab('list')} />
             ) : tab === 'me' ? (
               <ProfileForm
@@ -452,10 +426,9 @@ export default function App() {
                   onSelect={select} onEditProfile={() => pickTab('me')} />
                 <div className="list-head">
                   <span className="list-title">
-                    전체 공고 <strong>{groups.length.toLocaleString()}건</strong>
-                    <span className="muted small">
-                      {onlyMatch && touched ? ' · 맞춤 매칭순' : ' · 마감 임박순'}
-                      {data && !data.sample && ` · ${fmtKST(data.generatedAt).slice(5)}`}
+                    전체 공고 <strong>{groups.length.toLocaleString()}개</strong>
+                    <span className="list-sort">
+                      {' · '}{onlyMatch && touched ? '내 조건 매칭순 ↓' : '추천순 ↓'}
                     </span>
                   </span>
                   {bounds && (
@@ -485,7 +458,10 @@ export default function App() {
                     조건에 맞는 공고가 없습니다.{syncMap && bounds && filtered.length > 0 && ' 지도를 축소하거나 "지도 영역만"을 꺼보세요.'}
                   </p>
                 )}
-                <footer className="site-foot muted small">출처: {data?.sources.join(', ')}</footer>
+                <footer className="site-foot muted small">
+                  출처: {data?.sources.join(', ')}
+                  {data && !data.sample && ` · 업데이트 ${fmtKST(data.generatedAt).slice(5)}`}
+                </footer>
               </div>
             )}
           </section>
@@ -588,16 +564,6 @@ function MatchPanel({ notices, verdicts, touched, today, onSelect, onEditProfile
   );
 }
 
-// 카드용 간결 분양가 표기 (예: '5.4억~15.6억')
-function cardPrice(n: Notice): string | null {
-  const ps = (n.models ?? []).map((m) => m.priceMax).filter((p): p is number => typeof p === 'number' && p > 0);
-  if (!ps.length) return null;
-  const fmt = (man: number) => (man >= 10000 ? `${(man / 10000).toFixed(1).replace(/\.0$/, '')}억` : `${man.toLocaleString()}만`);
-  const min = Math.min(...ps);
-  const max = Math.max(...ps);
-  return min === max ? fmt(max) : `${fmt(min)}~${fmt(max)}`;
-}
-
 // 카드용 간결 전용면적 표기 (예: '전용 59~84㎡')
 function cardArea(n: Notice): string | null {
   const as = (n.models ?? []).map((m) => exclusiveArea(m)).filter((a): a is number => typeof a === 'number' && a > 0).map((a) => Math.floor(a));
@@ -642,17 +608,14 @@ function NoticeCard({ n, today, verdict, saved, savedComplex, more = 0, idx, act
   const dd = next ? dday(next.start, today) : null;
   const st = receiptStatus(n, today);
   const left = closingIn(n, today);
-  const priceText = cardPrice(n);
+  const priceText = formatPriceRange(n);
   const areaText = cardArea(n);
   const shortCat: Record<Category, string> = { APT: 'APT', OFFICETEL: '오피스텔', REMNDR: '무순위', PBL_PVT_RENT: '민간임대', OPT: '임의공급', LH: 'LH', YOUTH: '청년안심' };
   const typeText = n.subType && n.subType.length <= 6 ? `${shortCat[n.category]} ${n.subType}` : shortCat[n.category];
   const rightTop = [priceText, n.totalUnits ? `${n.totalUnits.toLocaleString()}세대` : null].filter(Boolean).join(' · ');
   const ddayText = next ? (dd !== null && dd <= 0 ? 'D-Day' : `D-${dd}`) : null;
-  const rightSub = next
-    ? [areaText, ddayText ?? next.start.slice(5).replace('-', '.')].filter(Boolean).join(' · ')
-    : st === 'closed'
-      ? pastSummary(n)
-      : areaText;
+  const urgentDday = left !== undefined && ddayText;
+  const hasRightSub = Boolean(next || st === 'closed' || areaText);
 
   return (
     <button className={`card ${active ? 'active' : ''} ${st === 'closed' || st === 'waiting' ? 'past' : ''}`} onClick={onClick}>
@@ -673,10 +636,20 @@ function NoticeCard({ n, today, verdict, saved, savedComplex, more = 0, idx, act
           <b className="card-title">{n.name}</b>
           <span className="muted small card-loc">{typeText} · {shortLoc(n)}</span>
         </div>
-        {(rightTop || rightSub) && (
+        {(rightTop || hasRightSub) && (
           <div className="card-right">
             {rightTop && <strong className="card-price">{rightTop}</strong>}
-            {rightSub && <span className="muted small card-meta">{rightSub}</span>}
+            {hasRightSub && (
+              <span className="muted small card-meta">
+                {next ? (
+                  <>
+                    {areaText && <>{areaText} · </>}
+                    {urgentDday ? <em>{ddayText}</em> : (ddayText ?? next.start.slice(5).replace('-', '.'))}
+                    {!areaText && next.kind ? ` · ${next.kind}` : ''}
+                  </>
+                ) : st === 'closed' ? pastSummary(n) : areaText}
+              </span>
+            )}
           </div>
         )}
       </div>

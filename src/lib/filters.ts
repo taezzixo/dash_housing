@@ -146,3 +146,13 @@ export function recentlyChanged(n: Notice, today: string, days = 14): boolean {
   const from = t.toISOString().slice(0, 10);
   return n.changes.some((c) => c.at >= from);
 }
+
+/** 간결 분양가 범위 표기 (예: '5.4억~15.6억', '3.8억') */
+export function formatPriceRange(n: Pick<Notice, 'models'>): string | null {
+  const ps = (n.models ?? []).map((m) => m.priceMax).filter((p): p is number => typeof p === 'number' && p > 0);
+  if (!ps.length) return null;
+  const fmt = (man: number) => (man >= 10000 ? `${(man / 10000).toFixed(1).replace(/\.0$/, '')}억` : `${man.toLocaleString()}만`);
+  const min = Math.min(...ps);
+  const max = Math.max(...ps);
+  return min === max ? fmt(max) : `${fmt(min)}~${fmt(max)}`;
+}

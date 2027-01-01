@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { receiptStatus, matchArea, matchPrice, AREA_BUCKETS, PRICE_BUCKETS, recentlyChanged, inBounds, closingIn, closingFirst, closingRank } from './filters.ts';
+import { receiptStatus, matchArea, matchPrice, AREA_BUCKETS, PRICE_BUCKETS, recentlyChanged, inBounds, closingIn, closingFirst, closingRank, formatPriceRange } from './filters.ts';
 import { groupByComplex } from './related.ts';
 import { criteriaFor, CRITERIA_VERSIONS } from '../config/criteria.ts';
+import { mapKind } from '../config/tokens.ts';
 import type { Notice } from '../types.ts';
 
 const n = (o: Partial<Notice>): Notice => ({ id: 'x', source: 'applyhome', category: 'APT', name: 'n', dates: {}, ...o });
@@ -75,4 +76,21 @@ test('같은 단지 묶음에 가려진 마감 임박 공고도 대표가 되어
   assert.deepEqual(groups[0].others.map((x) => x.id), ['new']);
   // 임박 공고가 없으면 대표 선정은 기존 순위 그대로
   assert.deepEqual(groupByComplex(list, (x) => closingRank(x, '2026-12-01', 0)).map((g) => g.lead.id), ['a', 'new', 'f']);
+});
+
+test('간결 분양가 범위 표기(카드·지도 마커 공용)', () => {
+  assert.equal(formatPriceRange({ models: [] }), null);
+  assert.equal(formatPriceRange({ models: [{ type: '59A', priceMax: 50000 }] }), '5억');
+  assert.equal(formatPriceRange({ models: [{ type: '59A', priceMax: 54000 }, { type: '84A', priceMax: 156000 }] }), '5.4억~15.6억');
+  assert.equal(formatPriceRange({ models: [{ type: '26A', priceMax: 8500 }] }), '8,500만');
+});
+
+test('지도 공급 유형 분류(공공·민간·무순위·임대)', () => {
+  assert.equal(mapKind({ category: 'APT', subType: '국민' }), 'public');
+  assert.equal(mapKind({ category: 'APT', subType: '민영' }), 'private');
+  assert.equal(mapKind({ category: 'LH', subType: '분양주택' }), 'public');
+  assert.equal(mapKind({ category: 'LH', subType: '행복주택' }), 'rent');
+  assert.equal(mapKind({ category: 'REMNDR', subType: '무순위' }), 'remndr');
+  assert.equal(mapKind({ category: 'OPT', subType: '임의공급' }), 'remndr');
+  assert.equal(mapKind({ category: 'YOUTH', subType: '청년안심주택 · 민간' }), 'rent');
 });

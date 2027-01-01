@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Notice, Verdict } from '../types.ts';
 import type { Bounds, ReceiptStatus } from '../lib/filters.ts';
-import { receiptStatus } from '../lib/filters.ts';
-import { STATUS_COLOR, STATUS_SHORT } from '../config/tokens.ts';
+import { closingIn, formatPriceRange, receiptStatus } from '../lib/filters.ts';
+import { CLUSTER_BG, KIND_COLOR, KIND_LABEL, STATUS_COLOR, STATUS_SHORT, mapKind, type MapKind } from '../config/tokens.ts';
 
 declare global {
   interface Window {
@@ -25,61 +25,66 @@ function loadSdk(): Promise<any> {
   return sdkPromise;
 }
 
-// 지도 색은 접수 상태만 뜻한다 (F5). 값은 src/config/tokens.ts 한 곳에서 관리한다.
 export { STATUS_COLOR, STATUS_SHORT };
-const CAT_SHORT: Record<string, string> = {
-  APT: '아파트',
-  OFFICETEL: '오피스텔',
-  REMNDR: '무순위',
-  PBL_PVT_RENT: '공공임대',
-  OPT: '임의공급',
-  LH: 'LH',
-  YOUTH: '청년안심',
-};
 
-// 클러스터 3단계: 1~9 / 10~29 / 30+ (F1). 단색 계열 농도와 크기만 키운다.
-const CLUSTER_STYLES = [
-  { size: 34, alpha: 0.72 },
-  { size: 44, alpha: 0.86 },
-  { size: 56, alpha: 1 },
-].map((s) => ({
-  width: `${s.size}px`,
-  height: `${s.size}px`,
-  lineHeight: `${s.size}px`,
+const MAP_KINDS: readonly MapKind[] = ['public', 'private', 'remndr', 'rent'];
+
+// 네이비 원형 클러스터 배지 (#263963, 기본 34x34px)
+const CLUSTER_STYLES = [34, 42, 50].map((size) => ({
+  width: `${size}px`,
+  height: `${size}px`,
+  lineHeight: `${size - 4}px`,
   borderRadius: '50%',
-  background: `rgba(15, 23, 42, ${s.alpha})`,
-  color: '#ffffff',
+  background: CLUSTER_BG,
+  color: '#FFFFFF',
   textAlign: 'center',
   fontWeight: '700',
-  fontSize: '13px',
-  border: '2px solid #ffffff',
-  boxShadow: '0 1px 6px rgba(0,0,0,.3)',
+  fontSize: size >= 50 ? '14px' : '13px',
+  border: '2px solid rgba(255, 255, 255, 0.92)',
+  boxShadow: '0 4px 12px rgba(15, 23, 42, 0.22)',
 }));
 
-const LABEL_MAX_LEVEL = 7; // 이 확대 수준 이하에서 단지 라벨 표시
-const LABEL_LIMIT = 120; // 한 번에 그리는 라벨 수 상한
-const CLUSTER_MIN_LEVEL = 8; // 이 수준 이상에서 클러스터링
+const LABEL_MAX_LEVEL = 8; // 이 확대 수준 이하에서 흰색 필(Pill) 가격 마커 표시
+const LABEL_LIMIT = 120; // 한 번에 그리는 필 마커 상한
+const CLUSTER_MIN_LEVEL = 9; // 이 수준 이상에서 네이비 원형 클러스터링
 
-function pinSvg(color: string, selected = false) {
-  const stroke = selected ? `stroke="#fff" stroke-width="2.5"` : '';
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="28" height="38" viewBox="-2 -2 32 42"><path d="M14 0C6.3 0 0 6.2 0 13.9 0 24.3 14 38 14 38s14-13.7 14-24.1C28 6.2 21.7 0 14 0z" fill="${color}" ${stroke}/><circle cx="14" cy="14" r="5.5" fill="#fff"/></svg>`;
+function dotSvg(color: string, selected = false) {
+  const r = selected ? 9 : 6;
+  const s = selected ? 26 : 18;
+  const c = s / 2;
+  const ring = selected ? `<circle cx="${c}" cy="${c}" r="${r + 2.5}" fill="none" stroke="#3B66F5" stroke-width="2" />` : '';
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${s}" height="${s}" viewBox="0 0 ${s} ${s}">${ring}<circle cx="${c}" cy="${c}" r="${r}" fill="${color}" stroke="#FFFFFF" stroke-width="2.5"/></svg>`;
   return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
 }
 
 function markerImage(kakao: any, color: string, selected: boolean) {
-  const w = selected ? 38 : 28;
-  const h = selected ? 52 : 38;
-  return new kakao.maps.MarkerImage(pinSvg(color, selected), new kakao.maps.Size(w, h), { offset: new kakao.maps.Point(w / 2, h) });
+  const s = selected ? 26 : 18;
+  return new kakao.maps.MarkerImage(dotSvg(color, selected), new kakao.maps.Size(s, s), { offset: new kakao.maps.Point(s / 2, s / 2) });
 }
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
-/** 라벨: 위쪽 색 띠에 유형·접수 상태, 아래에 단지명 (확대했을 때 표시) */
-function buildLabel(n: Notice, st: ReceiptStatus, selected: boolean, dim: boolean, onClick: () => void) {
+/** 흰색 필(Pill) 형태 가격 마커: 좌측 공급유형 컬러 점 + 단지명/가격 2단 표시 */
+function buildPill(n: Notice, st: ReceiptStatus, today: string, selected: boolean, dim: boolean, onClick: () => void) {
+  const kind = mapKind(n);
+  const price = formatPriceRange(n);
+  const left = closingIn(n, today);
+  const sub = price
+    ? price
+    : left !== undefined
+      ? (left === 0 ? '오늘 마감' : `마감 D-${left}`)
+      : STATUS_SHORT[st];
+  const isPast = st === 'closed' || st === 'waiting';
   const el = document.createElement('div');
-  el.className = `pin-label${selected ? ' sel' : ''}${n.geoPrecision && n.geoPrecision !== 'address' ? ' approx' : ''}`;
-  el.style.opacity = dim ? '0.3' : '1';
-  el.innerHTML = `<div class="pin-head" style="background:${STATUS_COLOR[st]}"><span>${esc(CAT_SHORT[n.category] ?? '')}</span><span>${esc(STATUS_SHORT[st])}</span></div><div class="pin-body">${esc(n.name)}</div><div class="pin-tail" style="border-top-color:${STATUS_COLOR[st]}"></div>`;
+  el.className = [
+    'pin',
+    selected ? 'sel' : '',
+    !price && left !== undefined ? 'hot' : '',
+    isPast ? 'past' : '',
+    n.geoPrecision && n.geoPrecision !== 'address' ? 'approx' : '',
+    dim ? 'dim' : '',
+  ].filter(Boolean).join(' ');
+  el.innerHTML = `<span class="pin-dot" style="background:${KIND_COLOR[kind]}"></span><span class="pin-txt"><span class="pin-name">${esc(n.name)}</span><span class="pin-sub">${esc(sub)}</span></span>`;
   el.addEventListener('click', (e) => {
     e.stopPropagation();
     onClick();
@@ -90,31 +95,33 @@ function buildLabel(n: Notice, st: ReceiptStatus, selected: boolean, dim: boolea
 interface Props {
   notices: Notice[];
   verdicts: Map<string, Verdict>;
-  pastIds?: Set<string>; // 지난 공고 (흐리게)
-  hasProfile?: boolean; // 내 조건 입력 여부
-  onlyLikely?: boolean; // 가능성 높음만 보기 (해당 없는 마커는 흐리게)
+  pastIds?: Set<string>;
+  hasProfile?: boolean;
+  onlyLikely?: boolean;
   today: string;
   selectedId?: string;
   onSelect: (id: string) => void;
   onBoundsChange?: (b: Bounds) => void;
 }
 
-export function KakaoMap({ notices, verdicts, pastIds, hasProfile, onlyLikely, today, selectedId, onSelect, onBoundsChange }: Props) {
+export function KakaoMap({ notices, verdicts, pastIds, onlyLikely, today, selectedId, onSelect, onBoundsChange }: Props) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<any>(null);
   const clusterer = useRef<any>(null);
-  const markerById = useRef(new Map<string, { mk: any; st: ReceiptStatus; dim: boolean }>());
+  const markerById = useRef(new Map<string, { mk: any; color: string; dim: boolean }>());
   const overlays = useRef<any[]>([]);
   const fromMarker = useRef(false);
   const [error, setError] = useState<string | null>(KEY ? null : 'no-key');
   const [ready, setReady] = useState(false);
+  const [locating, setLocating] = useState(false);
+  const [geoMsg, setGeoMsg] = useState<string | null>(null);
   const onSelectRef = useRef(onSelect);
   onSelectRef.current = onSelect;
   const selectedRef = useRef(selectedId);
   const latest = useRef({ notices, verdicts, pastIds, onlyLikely, today, selectedId });
   latest.current = { notices, verdicts, pastIds, onlyLikely, today, selectedId };
 
-  // 패널이 열리고 닫히며 지도 크기가 바뀌면 중심을 유지한 채 다시 그림
+  // 창·컨테이너 크기가 바뀌면 중심을 유지한 채 다시 그림
   useEffect(() => {
     if (!el.current || typeof ResizeObserver === 'undefined') return;
     const ro = new ResizeObserver(() => {
@@ -127,10 +134,8 @@ export function KakaoMap({ notices, verdicts, pastIds, hasProfile, onlyLikely, t
     return () => ro.disconnect();
   }, []);
 
-  // 현재 조건에 맞는 공고의 상태·판정 치수 (마커·라벨 공통)
   function dimOf(n: Notice) {
     const { verdicts: v, onlyLikely: ol } = latest.current;
-    // '가능성 높음만' 켜졌을 때 해당 없는 마커만 흐리게 (지난 공고는 상태 색 회색으로 구분)
     if (ol && v.get(n.id) !== 'likely') return true;
     return false;
   }
@@ -138,24 +143,23 @@ export function KakaoMap({ notices, verdicts, pastIds, hasProfile, onlyLikely, t
   function draw() {
     const kakao = window.kakao;
     if (!kakao || !map.current) return;
-    const { notices: list, today: t } = latest.current;
+    const { notices: list } = latest.current;
     clusterer.current.clear();
     markerById.current.clear();
     const markers = list
       .filter((n) => n.lat && n.lng)
       .map((n) => {
-        const st = receiptStatus(n, t);
+        const color = KIND_COLOR[mapKind(n)];
         const dim = dimOf(n);
         const sel = n.id === selectedRef.current;
         const mk = new kakao.maps.Marker({
           position: new kakao.maps.LatLng(n.lat, n.lng),
           title: n.name,
-          image: markerImage(kakao, STATUS_COLOR[st], sel),
+          image: markerImage(kakao, color, sel),
           zIndex: sel ? 10 : 0,
-          // 위치가 근사(시·군·구·시도)면 흐리게
-          opacity: dim ? 0.25 : n.geoPrecision === 'address' ? 1 : 0.55,
+          opacity: dim ? 0.25 : n.geoPrecision === 'address' ? 1 : 0.65,
         });
-        markerById.current.set(n.id, { mk, st, dim });
+        markerById.current.set(n.id, { mk, color, dim });
         kakao.maps.event.addListener(mk, 'click', () => {
           fromMarker.current = true;
           onSelectRef.current(n.id);
@@ -166,7 +170,7 @@ export function KakaoMap({ notices, verdicts, pastIds, hasProfile, onlyLikely, t
     refreshLabels();
   }
 
-  /** 확대 수준이 충분하면 현재 화면 안 공고에 라벨을 올린다 */
+  /** 확대 수준이 충분하면 현재 화면 안 공고에 흰색 필 가격 마커를 올린다 */
   function refreshLabels() {
     const kakao = window.kakao;
     if (!kakao || !map.current) return;
@@ -181,11 +185,14 @@ export function KakaoMap({ notices, verdicts, pastIds, hasProfile, onlyLikely, t
       .slice(0, LABEL_LIMIT);
     for (const n of inView) {
       const st = receiptStatus(n, t);
-      const node = buildLabel(n, st, n.id === sid, dimOf(n), () => onSelectRef.current(n.id));
+      const node = buildPill(n, st, t, n.id === sid, dimOf(n), () => {
+        fromMarker.current = true;
+        onSelectRef.current(n.id);
+      });
       const ov = new kakao.maps.CustomOverlay({
         position: new kakao.maps.LatLng(n.lat, n.lng),
         content: node,
-        yAnchor: 1.18,
+        yAnchor: 1.32,
         zIndex: n.id === sid ? 20 : 5,
       });
       ov.setMap(map.current);
@@ -200,14 +207,13 @@ export function KakaoMap({ notices, verdicts, pastIds, hasProfile, onlyLikely, t
       .then((kakao) => {
         if (cancelled || !el.current) return;
         map.current = new kakao.maps.Map(el.current, { center: new kakao.maps.LatLng(36.4, 127.8), level: 13 });
-        map.current.addControl(new kakao.maps.ZoomControl(), kakao.maps.ControlPosition.RIGHT);
         clusterer.current = new kakao.maps.MarkerClusterer({
           map: map.current,
           averageCenter: true,
           minLevel: CLUSTER_MIN_LEVEL,
           minClusterSize: 2,
           gridSize: 60,
-          calculator: [10, 30], // 1~9 / 10~29 / 30+
+          calculator: [10, 30],
           styles: CLUSTER_STYLES,
         });
         const report = () => {
@@ -220,7 +226,7 @@ export function KakaoMap({ notices, verdicts, pastIds, hasProfile, onlyLikely, t
         kakao.maps.event.addListener(map.current, 'idle', report);
         report();
         draw();
-        focusPending(); // 공유 링크(/?id=)로 들어와 지도보다 선택이 먼저 정해진 경우
+        focusPending();
         setReady(true);
       })
       .catch((e) => setError(e.message));
@@ -232,28 +238,27 @@ export function KakaoMap({ notices, verdicts, pastIds, hasProfile, onlyLikely, t
 
   useEffect(() => {
     draw();
-    focusPending(); // 데이터가 늦게 도착한 경우
+    focusPending();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [notices, verdicts, pastIds, onlyLikely, today]);
 
-  /** 선택한 공고로 지도를 옮긴다. 지도·데이터가 아직 없으면 보류했다가 준비되면 실행 */
   const pendingFocus = useRef<{ id: string; byMarker: boolean } | null>(null);
   function focusPending() {
     const p = pendingFocus.current;
     const kakao = window.kakao;
     if (!p || !kakao || !map.current) return;
     const n = latest.current.notices.find((x) => x.id === p.id);
-    if (!n) return; // 데이터 도착 전 — 다음 draw 때 다시 시도
+    if (!n) return;
     pendingFocus.current = null;
     if (!n.lat || !n.lng) return;
     const m = markerById.current.get(n.id);
     if (m) {
-      m.mk.setImage(markerImage(kakao, STATUS_COLOR[m.st], true));
+      m.mk.setImage(markerImage(kakao, m.color, true));
       m.mk.setZIndex(10);
     }
     const pos = new kakao.maps.LatLng(n.lat, n.lng);
     if (!p.byMarker) {
-      const target = n.geoPrecision === 'region' ? 10 : n.geoPrecision === 'district' ? 8 : 5;
+      const target = n.geoPrecision === 'region' ? 9 : n.geoPrecision === 'district' ? 8 : 5;
       if (map.current.getLevel() > target) map.current.setLevel(target);
     }
     setTimeout(() => {
@@ -263,7 +268,6 @@ export function KakaoMap({ notices, verdicts, pastIds, hasProfile, onlyLikely, t
     }, 360);
   }
 
-  // 선택 표시: 선택한 마커만 크게. 마커로 골랐으면 확대 수준 유지, 목록에서 골랐을 때만 필요 시 확대
   const prevSelected = useRef<string | undefined>(undefined);
   useEffect(() => {
     selectedRef.current = selectedId;
@@ -276,15 +280,47 @@ export function KakaoMap({ notices, verdicts, pastIds, hasProfile, onlyLikely, t
         const m = id && markerById.current.get(id);
         if (m) {
           const sel = id === selectedId;
-          m.mk.setImage(markerImage(kakao, STATUS_COLOR[m.st], sel));
+          m.mk.setImage(markerImage(kakao, m.color, sel));
           m.mk.setZIndex(sel ? 10 : 0);
         }
       }
+      refreshLabels();
     }
     prevSelected.current = selectedId;
     focusPending();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedId]);
+
+  const zoom = (delta: number) => {
+    if (!map.current) return;
+    const next = Math.max(1, Math.min(14, map.current.getLevel() + delta));
+    map.current.setLevel(next, { animate: true });
+  };
+
+  const moveToMe = () => {
+    if (!map.current || !window.kakao) return;
+    if (!navigator.geolocation) {
+      setGeoMsg('이 브라우저에서는 위치 기능을 지원하지 않습니다.');
+      setTimeout(() => setGeoMsg(null), 3000);
+      return;
+    }
+    setLocating(true);
+    setGeoMsg(null);
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        setLocating(false);
+        const pos = new window.kakao.maps.LatLng(coords.latitude, coords.longitude);
+        if (map.current.getLevel() > 7) map.current.setLevel(6, { animate: true });
+        map.current.panTo(pos);
+      },
+      () => {
+        setLocating(false);
+        setGeoMsg('위치 권한을 허용하면 내 주변 공고로 바로 이동할 수 있어요.');
+        setTimeout(() => setGeoMsg(null), 3500);
+      },
+      { enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 },
+    );
+  };
 
   if (error === 'no-key') {
     return (
@@ -303,15 +339,30 @@ export function KakaoMap({ notices, verdicts, pastIds, hasProfile, onlyLikely, t
           <span>지도를 불러오는 중…</span>
         </div>
       )}
-      {error && <div className="map-error">{error}</div>}
-      <div className="legend" aria-label="지도 상태 범례">
-        {(['upcoming', 'open', 'waiting', 'closed'] as ReceiptStatus[]).map((s) => (
-          <span key={s}>
-            <i style={{ background: STATUS_COLOR[s] }} />
-            {STATUS_SHORT[s]}
+      {(error || geoMsg) && <div className="map-error" role="status">{error ?? geoMsg}</div>}
+      {ready && (
+        <div className="map-ctrl" aria-label="지도 조작">
+          <div className="ctrl-group">
+            <button type="button" onClick={() => zoom(-1)} aria-label="지도 확대" title="확대">+</button>
+            <button type="button" onClick={() => zoom(1)} aria-label="지도 축소" title="축소">−</button>
+          </div>
+          <div className="ctrl-group">
+            <button type="button" onClick={moveToMe} disabled={locating} aria-label="내 위치로 이동" title="내 위치">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="4" />
+                <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+              </svg>
+            </button>
+          </div>
+        </div>
+      )}
+      <div className="legend" aria-label="지도 공급 유형 범례">
+        {MAP_KINDS.map((k) => (
+          <span key={k}>
+            <i style={{ background: KIND_COLOR[k] }} />
+            {KIND_LABEL[k]}
           </span>
         ))}
-        {!hasProfile && <span className="legend-note legend-extra">· 조건 입력 시 ✓△✗ 표시</span>}
       </div>
     </div>
   );
