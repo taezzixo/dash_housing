@@ -103,6 +103,16 @@ test('월 캘린더: 주 격자와 접수 막대가 주 경계에서 잘림', ()
   assert.equal(none.size, 0); // 관심 공고가 아니면 발표·계약 점 없음
 });
 
+test('월 캘린더 +N: 한 날짜에 3개 초과 시 숨겨진 공고 목록이 +N과 정확히 일치', async () => {
+  const { hiddenBarsForDay, formatDayLabel } = await import('./calendar.ts');
+  const list = Array.from({ length: 16 }, (_, i) => N(`n${i}`, `단지 ${i}`, { dates: { receiptStart: '2026-12-29', receiptEnd: '2026-12-29' } }));
+  const { weeks } = buildMonth('2027-01', list, new Set(), '2027-01-01');
+  const w0 = weeks[0];
+  const hidden = hiddenBarsForDay(w0, '2026-12-29', 3);
+  assert.equal(hidden.length, 13);
+  assert.equal(formatDayLabel('2026-12-29'), '12월 29일 (화)');
+});
+
 test('같은 단지 다른 공고 유형 라벨', async () => {
   const { relatedKind } = await import('./related.ts');
   assert.equal(relatedKind(N('a', '[정정공고]안산신길2 B-1블록 공공분양주택')), '정정');

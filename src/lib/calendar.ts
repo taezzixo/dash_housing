@@ -104,3 +104,15 @@ export function buildMonth(ym: string, notices: Notice[], savedIds: Set<string>,
   }
   return { weeks, dots };
 }
+
+const WEEK_KO = ['일', '월', '화', '수', '목', '금', '토'] as const;
+
+/** 달력 칸에 +N으로 숨겨진(lane >= maxLanes) 공고 막대 목록 — +N 숫자와 1:1 일치 */
+export function hiddenBarsForDay(week: CalWeek, day: string, maxLanes: number): CalBar[] {
+  return week.bars.filter((b) => b.lane >= maxLanes && b.start <= day && b.end >= day);
+}
+
+/** 'YYYY-MM-DD' -> '12월 29일 (화)' */
+export function formatDayLabel(d: string): string {
+  return `${+d.slice(5, 7)}월 ${+d.slice(8)}일 (${WEEK_KO[weekday(d)]})`;
+}
